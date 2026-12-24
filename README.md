@@ -22,9 +22,9 @@ MapLibre runs by default. Optional Mapbox Standard 3D uses the [quota Worker](qu
 
 ## Parking layers
 
-Use the Street, Garage and Lot legend buttons to filter parking markers at zoom 13 and above. White P street markers identify block midpoints with matched 2022–25 parking-machine violations. They are a historical proxy and do not identify individual stalls, all legal curb spaces or current availability. Run `python3 ingest.py` with the source files above to regenerate them.
+Use the Street, Garage and Lot legend buttons to filter parking markers at zoom 13 and above. When pins overlap, zoom in to see more. Blue P street pins identify block midpoints with matched 2022–25 parking-machine violations. They are a historical proxy and do not identify individual stalls, all legal curb spaces or current availability. Run `python3 ingest.py` with the source files above to regenerate them.
 
-Black PG garage and grey PL lot markers come from [Green P Parking 2019](https://open.toronto.ca/dataset/green-p-parking/) under the Toronto licence above. Run `python3 facilities.py` to regenerate. The snapshot excludes private facilities outside Green P and may contain closed or changed locations. Capacity is historical. Facility cards use the closest mapped street within 150 metres for context. The score does not describe parking inside a facility.
+Violet PG garage and teal PL lot pins come from [Green P Parking 2019](https://open.toronto.ca/dataset/green-p-parking/) under the Toronto licence above. Run `python3 facilities.py` to regenerate. The snapshot excludes private facilities outside Green P and may contain closed or changed locations. Capacity is historical. Facility cards use the closest mapped street within 150 metres for context. The score does not describe parking inside a facility.
 
 ## Ticket frequency
 

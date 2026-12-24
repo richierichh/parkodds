@@ -1,3 +1,4 @@
+import { CreditCard, Info } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Spot } from "./parking";
 import { advice, stayTier, type Fees, type PaymentModel } from "./payment";
@@ -65,61 +66,69 @@ export default function Guide({
       : -1;
   const year = Math.min(2025, Number(date.slice(0, 4)) - 1);
   return (
-    <div className="guide" aria-live="polite">
-      <strong>{advice(tier, fees, gated)}</strong>
-      {gated ? (
-        <a href="https://parking.greenp.com/parking-information/park-modern/">
-          Green P entry and exit ↗
-        </a>
-      ) : (
-        <>
-          <label className="fees">
-            Posted fee for this stay
-            <select
-              value={fees}
-              onChange={(e) => setFees(e.target.value as Fees)}
-            >
-              <option value="unknown">Not checked</option>
-              <option value="paid">Fee applies</option>
-              <option value="free">Free or covered</option>
-            </select>
-          </label>
-          {tier >= 0 ? (
-            <>
-              <div
-                className="tiers"
-                aria-label="Nonpayment ticket activity for this stay"
-              >
-                {["Low", "Medium", "High"].map((name, i) => (
-                  <span
-                    key={name}
-                    aria-current={tier === i ? "true" : undefined}
-                  >
-                    {name}
-                  </span>
-                ))}
-              </div>
-              <small>
-                Nonpayment ticket activity on this block · {duration} min ·{" "}
-                {year} history
-              </small>
-              <small>
-                Block estimate only. Low activity doesn’t waive a fee.
-              </small>
-            </>
-          ) : (
-            <small>
-              {facility
-                ? "No verified nonpayment data inside this facility."
-                : model === undefined
-                  ? "Checking nonpayment activity…"
-                  : model === null
-                    ? "Estimate unavailable."
-                    : "Insufficient nonpayment history for this stay."}
-            </small>
-          )}
-        </>
+    <div className={"guide level-" + tier} aria-live="polite">
+      {!gated && (
+        <label className="fees">
+          <span>
+            <CreditCard size={16} /> Posted fee for this stay
+          </span>
+          <select
+            value={fees}
+            onChange={(e) => setFees(e.target.value as Fees)}
+          >
+            <option value="unknown">Not checked</option>
+            <option value="paid">Fee applies</option>
+            <option value="free">Free or covered</option>
+          </select>
+        </label>
       )}
+      <div className="recommendation">
+        <strong>
+          <Info size={17} aria-hidden="true" />
+          {advice(tier, fees, gated)}
+        </strong>
+        {gated ? (
+          <a href="https://parking.greenp.com/parking-information/park-modern/">
+            Green P entry and exit ↗
+          </a>
+        ) : (
+          <>
+            {tier >= 0 ? (
+              <>
+                <div
+                  className="tiers"
+                  aria-label="Nonpayment ticket activity for this stay"
+                >
+                  {["Low", "Medium", "High"].map((name, i) => (
+                    <span
+                      key={name}
+                      aria-current={tier === i ? "true" : undefined}
+                    >
+                      {name}
+                    </span>
+                  ))}
+                </div>
+                <small>
+                  Nonpayment activity · {duration} min · {year} history
+                </small>
+                <small>
+                  Block estimate only. Low activity doesn’t waive a fee.
+                </small>
+              </>
+            ) : (
+              <small>
+                {facility
+                  ? "No verified nonpayment data inside this facility."
+                  : model === undefined
+                    ? "Checking nonpayment activity…"
+                    : model === null
+                      ? "Estimate unavailable."
+                      : "Insufficient nonpayment history for this stay."}
+              </small>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

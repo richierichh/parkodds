@@ -7,12 +7,12 @@ import {
   type GeoJSONSource,
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { kinds, type Spot } from "./parking";
+import { kinds, pinLabels, type Spot } from "./parking";
 import { admit, monitor } from "./admission";
 import { center } from "./streets";
 import type { Road } from "./activity";
 
-export const colors = ["#888", "#bbb", "#fff", "#414141"];
+export const colors = ["#219476", "#d58a2b", "#dd6050", "#b2bfcd"];
 export const band = (n: number | null) =>
   n === null ? 3 : n < 34 ? 0 : n < 67 ? 1 : 2;
 
@@ -84,7 +84,7 @@ export default function MapView({
             style: "mapbox://styles/mapbox/standard",
             config: {
               basemap: {
-                lightPreset: "night",
+                lightPreset: "day",
                 showPointOfInterestLabels: false,
                 show3dObjects: true,
               },
@@ -121,7 +121,7 @@ export default function MapView({
                 {
                   id: "base",
                   type: "background",
-                  paint: { "background-color": "#131313" },
+                  paint: { "background-color": "#e8eef3" },
                 },
               ],
             },
@@ -188,6 +188,28 @@ export default function MapView({
             },
           });
           m.on("zoom", () => onDensity(m.getZoom() < 13));
+          if (!lease)
+            m.addLayer({
+              id: "curb",
+              type: "line",
+              source: "streets",
+              minzoom: 13,
+              layout: { "line-cap": "round" },
+              paint: {
+                "line-color": "#fdfefe",
+                "line-width": [
+                  "interpolate",
+                  ["linear"],
+                  ["zoom"],
+                  13,
+                  4,
+                  15,
+                  11,
+                  18,
+                  24,
+                ],
+              },
+            });
           m.addLayer({
             id: "streets",
             type: "line",
@@ -214,8 +236,8 @@ export default function MapView({
             source: "streets",
             filter: ["==", "key", -1],
             paint: {
-              "line-color": "white",
-              "line-width": 1.5,
+              "line-color": "#1749a8",
+              "line-width": 2.5,
               "line-dasharray": [3, 4],
             },
           });
@@ -233,8 +255,8 @@ export default function MapView({
                 "text-offset": [0, -1],
               },
               paint: {
-                "text-color": "#e4e4e4",
-                "text-halo-color": "#131313",
+                "text-color": "#344e64",
+                "text-halo-color": "#f6f9fb",
                 "text-halo-width": 2,
               },
             });
@@ -273,36 +295,74 @@ export default function MapView({
   useEffect(() => {
     if (!map) return;
     const pins: Marker[] = [];
+    // Keep the selected location in front when pitched streets converge.
+    const highlighted =
+      spot ?? spots.find((s) => s.road && s.road.id === selected?.id);
+    const ordered = highlighted
+      ? [highlighted, ...spots.filter((s) => s !== highlighted)]
+      : spots;
     function refresh() {
       pins.splice(0).forEach((p) => p.remove());
       if (map!.getZoom() < 13) return;
       const bounds = map!.getBounds();
-      for (const s of spots) {
+      const zoom = map!.getZoom();
+      const gap = zoom >= 17.5 ? 0 : zoom < 15 ? 64 : zoom < 16.5 ? 50 : 42;
+      const placed: { x: number; y: number }[] = [];
+      for (const s of ordered) {
         if (!bounds.contains(s.point)) continue;
+        const point = map!.project(s.point);
+        if (
+          point.y < 0 ||
+          point.x < 0 ||
+          point.x > window.innerWidth ||
+          point.y > window.innerHeight + 50
+        )
+          continue;
+        // Increase spacing near the horizon, where distant blocks project closer together.
+        const spacing =
+          point.y < window.innerHeight / 3 && map!.getPitch() > 20
+            ? gap * 1.25
+            : gap;
+        if (
+          spacing &&
+          placed.some(
+            (p) =>
+              Math.abs(point.x - p.x) < spacing &&
+              Math.abs(point.y - p.y) < spacing,
+          )
+        )
+          continue;
+        placed.push(point);
         const el = document.createElement("button");
-        el.className = "parking " + s.kind + (s === spot ? " active" : "");
+        el.className =
+          "parking " + s.kind + (s === highlighted ? " active" : "");
         el.title = kinds[s.kind] + " · " + s.name;
         el.setAttribute("aria-label", el.title);
-        el.innerHTML =
-          "<span>" +
-          (s.kind === "garage" ? "PG" : s.kind === "surface" ? "PL" : "P") +
-          "</span>";
+        el.setAttribute("aria-pressed", String(s === highlighted));
+        const pin = document.createElement("span");
+        pin.className = "pin";
+        pin.textContent = pinLabels[s.kind];
+        el.appendChild(pin);
         el.onclick = (e) => {
           e.stopPropagation();
           openSpot(s);
         };
         pins.push(
-          new marker.current({ element: el }).setLngLat(s.point).addTo(map!),
+          new marker.current({ element: el, anchor: "bottom" })
+            .setLngLat(s.point)
+            .addTo(map!),
         );
       }
     }
     refresh();
     map.on("moveend", refresh);
+    map.on("resize", refresh);
     return () => {
       map.off("moveend", refresh);
+      map.off("resize", refresh);
       pins.forEach((p) => p.remove());
     };
-  }, [map, spots, spot, openSpot]);
+  }, [map, spots, spot, selected, openSpot]);
   useEffect(() => {
     if (!map) return;
     if (location) {
@@ -329,7 +389,7 @@ export default function MapView({
         document.querySelector("section")?.getBoundingClientRect().top ??
         innerHeight;
       const offset: [number, number] = mobile
-        ? [0, (180 + bottom - innerHeight) / 2]
+        ? [0, (150 + bottom - innerHeight) / 2]
         : [190, 0];
       const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
       map.stop().flyTo({
@@ -359,7 +419,7 @@ export default function MapView({
           ? [190, 0]
           : [
               0,
-              (180 +
+              (195 +
                 (document.querySelector("section")?.getBoundingClientRect()
                   .top ?? innerHeight) -
                 innerHeight) /

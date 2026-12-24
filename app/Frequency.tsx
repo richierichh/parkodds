@@ -44,10 +44,10 @@ export default function Frequency({
   );
   const scope = facility
     ? "Municipal property at this address"
-    : "On this block";
+    : "Block history";
   return (
     <div className="frequency">
-      <div>{scope} · 2022–25</div>
+      <div className="scope">{scope} · 2022–25</div>
       {days ? (
         <>
           <strong>
@@ -57,8 +57,8 @@ export default function Frequency({
           </strong>
           <details key={spot?.name ?? road?.id}>
             <summary>
-              Annual breakdown · {windowMatches.toLocaleString()} in selected
-              weekday hours
+              <span>By year</span> · {windowMatches.toLocaleString()} in
+              selected weekday hours
             </summary>
             <table>
               <thead>
@@ -88,17 +88,14 @@ export default function Frequency({
             <p>
               Annual totals cover all hours. Selected hours include whole
               overlapping hours across all four years. A day counts once even
-              with multiple tickets.
+              with multiple tickets. {facility ? "Address match only. " : ""}
+              Tickets don’t measure officer visits.
             </p>
           </details>
         </>
       ) : (
         <strong>Frequency unknown · no matching records</strong>
       )}
-      <div>
-        {facility ? "Address match only. " : ""}Tickets don’t measure officer
-        visits.
-      </div>
     </div>
   );
 }
