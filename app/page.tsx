@@ -1,6 +1,7 @@
 "use client";
+import { parking, kinds, type Kind, type Spot } from "./parking";
 import Insights from "./Insights";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LocateFixed,
   Search,
@@ -15,6 +16,16 @@ import { label, distance, search } from "./streets";
 const levels = ["Lower", "Moderate", "Higher", "Unknown"];
 export default function Home() {
   const [roads, setRoads] = useState<Road[]>([]);
+  const [spot, setSpot] = useState<Spot>();
+  const [visible, toggle] = useState<Record<Kind, boolean>>({
+    street: true,
+    garage: true,
+    surface: true,
+  });
+  const spots = useMemo(
+    () => parking(roads).filter((s) => visible[s.kind]),
+    [roads, visible],
+  );
   const [id, select] = useState<number>();
   const [query, type] = useState("");
   const [choices, offer] = useState<Road[]>([]);
@@ -50,6 +61,7 @@ export default function Home() {
   const r = results.find((x) => x.id === id);
   const selected = roads.find((x) => x.id === id);
   function choose(road: Road) {
+    setSpot(undefined);
     select(road.id);
     type("");
     offer([]);
@@ -60,6 +72,7 @@ export default function Home() {
     type("");
     offer([]);
     expand(false);
+    setSpot(undefined);
     const nearby = roads
       .map((road) => ({ road, d: distance(road, x, y) }))
       .filter((a) => a.d <= Math.max(22, Math.min(accuracy, 70)))
@@ -78,6 +91,28 @@ export default function Home() {
             : "No supported street nearby. Try search."),
     );
   }
+  const openSpot = useCallback(
+    (s: Spot) => {
+      setSpot(s);
+      type("");
+      offer([]);
+      say("");
+      expand(false);
+      let closest = s.road;
+      if (!closest) {
+        let best = 150;
+        for (const road of roads) {
+          const d = distance(road, ...s.point);
+          if (d < best) {
+            best = d;
+            closest = road;
+          }
+        }
+      }
+      select(closest?.id);
+    },
+    [roads],
+  );
   function gps() {
     if (!navigator.geolocation) return say("GPS unavailable. Try search.");
     say("Finding your location…");
@@ -91,6 +126,9 @@ export default function Home() {
   return (
     <main>
       <MapView
+        spots={spots}
+        spot={spot}
+        openSpot={openSpot}
         onDensity={setDensity}
         roads={results}
         selected={selected}
@@ -142,8 +180,23 @@ export default function Home() {
         )}
       </header>
       <nav>
+        <div className="parking-key">
+          {(Object.keys(kinds) as Kind[]).map((k) => (
+            <button
+              key={k}
+              aria-pressed={visible[k]}
+              onClick={() => {
+                toggle({ ...visible, [k]: !visible[k] });
+                if (spot?.kind === k) setSpot(undefined);
+              }}
+            >
+              <span aria-hidden="true" className={"badge " + k}>P</span>
+              {kinds[k]}
+            </button>
+          ))}
+        </div>
         {density
-          ? "Ticket density · green to red · scored blocks"
+          ? "Ticket density · Zoom in for parking icons"
           : levels.map((l, i) => (
               <span key={l}>
                 <i style={{ background: colors[i] }} />
@@ -151,6 +204,13 @@ export default function Home() {
               </span>
             ))}
       </nav>
+      {spot && !r && (
+        <section>
+          <strong>{spot.name}</strong>
+          <ParkingInfo spot={spot} />
+          <p>No nearby street score available.</p>
+        </section>
+      )}
       {r && (
         <section>
           <button
@@ -158,9 +218,10 @@ export default function Home() {
             onClick={() => expand(!expanded)}
             aria-expanded={expanded}
           >
-            <strong>{label(r)}</strong>
+            <strong>{spot?.name ?? label(r)}</strong>
             {expanded ? <ChevronDown /> : <ChevronUp />}
           </button>
+          {spot && <ParkingInfo spot={spot} road={r} />}
           <article>
             <b style={{ color: r.score === null ? "#687287" : colors[b] }}>
               {r.score ?? "—"}
@@ -217,5 +278,25 @@ export default function Home() {
         </section>
       )}
     </main>
+  );
+}
+
+function ParkingInfo({ spot, road }: { spot: Spot; road?: Road }) {
+  if (spot.kind === "street")
+    return (
+      <div className="spot-info">
+        Street · {spot.count} matched parking-machine tickets in 2025. Block
+        estimate only. Check current signs.
+      </div>
+    );
+  return (
+    <div className="spot-info">
+      <a href={spot.url} target="_blank" rel="noopener noreferrer">
+        Green P {kinds[spot.kind]} #{spot.number} ↗
+      </a>{" "}
+      · {spot.capacity || "Unknown"} spaces listed in 2019. Verify before
+      visiting.
+      {road && <strong>Nearby street activity only · {label(road)}</strong>}
+    </div>
   );
 }

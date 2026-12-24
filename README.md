@@ -19,3 +19,9 @@ The 2025 archive contains 2,051,175 rows. Filters retained 1,504,304 and exact s
 Scores compare against all segments with at least 30 yearly matches. Windows use Toronto wall-clock hours and approximate partial hours uniformly. The density view weights scored segment midpoints by overlapping whole-hour counts. Data loads in one roughly 11 MB uncompressed file. Profile on real phones before release.
 
 This build uses MapLibre only. Mapbox 3D, global admission controls and provider reconciliation are outstanding. Keep paid services off. No public deployment or user testing has been performed.
+
+## Parking layers
+
+Use the Street, Garage and Lot legend buttons to filter parking markers at zoom 13 and above. Blue street markers identify block midpoints with matched 2025 parking-machine violations. They are a historical proxy and do not identify individual stalls, all legal curb spaces or current availability. Run `python3 ingest.py` with the source files above to regenerate them.
+
+Purple garage and teal lot markers come from [Green P Parking 2019](https://open.toronto.ca/dataset/green-p-parking/) under the Toronto licence above. Run `python3 facilities.py` to regenerate. The snapshot excludes private facilities outside Green P and may contain closed or changed locations. Capacity is historical. Facility cards use the closest mapped street within 150 metres for context. The score does not describe parking inside a facility.
