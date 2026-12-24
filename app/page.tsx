@@ -1,5 +1,6 @@
 "use client";
 import { parking, kinds, type Kind, type Spot } from "./parking";
+import Frequency, { Capacity } from "./Frequency";
 import Insights from "./Insights";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -53,10 +54,13 @@ export default function Home() {
       })
       .catch(() => say("Street data unavailable. Reload to retry."));
   }, []);
+  const hours = useMemo(
+    () => (date && time ? windowHours(date, time, duration) : []),
+    [date, time, duration],
+  );
   const results = useMemo(
-    () =>
-      date && time ? analyze(roads, windowHours(date, time, duration)) : [],
-    [roads, date, time, duration],
+    () => (hours.length ? analyze(roads, hours) : []),
+    [roads, hours],
   );
   const r = results.find((x) => x.id === id);
   const selected = roads.find((x) => x.id === id);
@@ -190,7 +194,9 @@ export default function Home() {
                 if (spot?.kind === k) setSpot(undefined);
               }}
             >
-              <span aria-hidden="true" className={"badge " + k}>P</span>
+              <span aria-hidden="true" className={"badge " + k}>
+                P
+              </span>
               {kinds[k]}
             </button>
           ))}
@@ -205,14 +211,15 @@ export default function Home() {
             ))}
       </nav>
       {spot && !r && (
-        <section>
+        <section key={spot?.name ?? id}>
           <strong>{spot.name}</strong>
           <ParkingInfo spot={spot} />
+          <Frequency spot={spot} hours={hours} />
           <p>No nearby street score available.</p>
         </section>
       )}
       {r && (
-        <section>
+        <section key={spot?.name ?? id}>
           <button
             className="title"
             onClick={() => expand(!expanded)}
@@ -221,7 +228,11 @@ export default function Home() {
             <strong>{spot?.name ?? label(r)}</strong>
             {expanded ? <ChevronDown /> : <ChevronUp />}
           </button>
-          {spot && <ParkingInfo spot={spot} road={r} />}
+          {spot && <ParkingInfo spot={spot} />}
+          <Frequency road={r} spot={spot} hours={hours} />
+          {spot && spot.kind !== "street" && (
+            <div className="nearby">Nearby street score only · {label(r)}</div>
+          )}
           <article>
             <b style={{ color: r.score === null ? "#687287" : colors[b] }}>
               {r.score ?? "—"}
@@ -281,7 +292,7 @@ export default function Home() {
   );
 }
 
-function ParkingInfo({ spot, road }: { spot: Spot; road?: Road }) {
+function ParkingInfo({ spot }: { spot: Spot }) {
   if (spot.kind === "street")
     return (
       <div className="spot-info">
@@ -294,9 +305,7 @@ function ParkingInfo({ spot, road }: { spot: Spot; road?: Road }) {
       <a href={spot.url} target="_blank" rel="noopener noreferrer">
         Green P {kinds[spot.kind]} #{spot.number} ↗
       </a>{" "}
-      · {spot.capacity || "Unknown"} spaces listed in 2019. Verify before
-      visiting.
-      {road && <strong>Nearby street activity only · {label(road)}</strong>}
+      · <Capacity spot={spot} />
     </div>
   );
 }
