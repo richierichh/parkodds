@@ -12,6 +12,7 @@ def add(name,key,ranges,path):
 for d in csv.DictReader(open('raw/roads.csv')):
     if d['FEATURE_CODE_DESC'] in ('Local','Collector','Major Arterial','Minor Arterial'):
         add(d['LINEAR_NAME_FULL'],d['CENTRELINE_ID'],[d[k] for k in ('LOW_NUM_ODD','HIGH_NUM_ODD','LOW_NUM_EVEN','HIGH_NUM_EVEN')],json.loads(d['geometry'])['coordinates'])
+machines=collections.Counter()
 dates={}
 violations=collections.defaultdict(collections.Counter)
 stats=collections.Counter()
@@ -32,6 +33,8 @@ for filename in archive.namelist():
         if len(hits)!=1:continue
         if day not in dates:dates[day]=int(datetime.datetime.strptime(day,'%Y%m%d').strftime('%w'))*24
         r=hits[0]
+        if desc in ('PARK MACHINE-REQD FEE NOT PAID','PARK-FAIL TO ACTIVATE MACHINE'):
+            machines[r['id']]+=1
         r['counts'][dates[day]+int(time[:2])]+=1
         r['total']+=1
         violations[r['id']][desc]+=1
@@ -39,3 +42,6 @@ for filename in archive.namelist():
 for r in roads:r['top']=next(iter(dict(violations[r['id']].most_common(1))),'')
 print(stats,len(roads),len(dates),min(dates),max(dates))
 json.dump(roads,open('public/roads.json','w'),separators=(',',':'))
+
+with open('public/machines.json','w') as out:
+    json.dump(machines,out,separators=(',',':'))
