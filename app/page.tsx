@@ -22,6 +22,7 @@ export default function Home() {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [duration, setDuration] = useState(60);
+  const [density, setDensity] = useState(false);
   const [expanded, expand] = useState(false);
   useEffect(() => {
     const [d, t] = new Date()
@@ -89,7 +90,12 @@ export default function Home() {
   const b = band(r?.score ?? null);
   return (
     <main>
-      <MapView roads={results} selected={selected} pick={pick} />
+      <MapView
+        onDensity={setDensity}
+        roads={results}
+        selected={selected}
+        pick={pick}
+      />
       <header>
         <div className="brand">
           <ParkingSquare size={32} />
@@ -136,12 +142,14 @@ export default function Home() {
         )}
       </header>
       <nav>
-        {levels.map((l, i) => (
-          <span key={l}>
-            <i style={{ background: colors[i] }} />
-            {l}
-          </span>
-        ))}
+        {density
+          ? "Ticket density · green to red · scored blocks"
+          : levels.map((l, i) => (
+              <span key={l}>
+                <i style={{ background: colors[i] }} />
+                {l}
+              </span>
+            ))}
       </nav>
       {r && (
         <section>

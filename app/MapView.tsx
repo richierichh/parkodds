@@ -18,9 +18,11 @@ export default function MapView({
   roads,
   selected,
   pick,
+  onDensity,
 }: {
-  roads: (Road & { score: number | null })[];
+  roads: (Road & { matches: number; score: number | null })[];
   selected?: Road;
+  onDensity: (low: boolean) => void;
   pick: (x: number, y: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -57,13 +59,58 @@ export default function MapView({
           type: "geojson",
           data: { type: "FeatureCollection", features: [] },
         });
+        m.addSource("density", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        });
+        m.addLayer({
+          id: "density",
+          type: "heatmap",
+          source: "density",
+          maxzoom: 13,
+          paint: {
+            "heatmap-weight": [
+              "interpolate",
+              ["linear"],
+              ["get", "count"],
+              0,
+              0,
+              25,
+              1,
+            ],
+            "heatmap-radius": 22,
+            "heatmap-opacity": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              12,
+              0.8,
+              13,
+              0,
+            ],
+            "heatmap-color": [
+              "interpolate",
+              ["linear"],
+              ["heatmap-density"],
+              0,
+              "transparent",
+              0.2,
+              colors[0],
+              0.5,
+              colors[1],
+              1,
+              colors[2],
+            ],
+          },
+        });
+        m.on("zoom", () => onDensity(m.getZoom() < 13));
         m.addLayer({
           id: "streets",
           type: "line",
           source: "streets",
           layout: { "line-cap": "round" },
           paint: {
-            "line-color": ["get", "color"],
+            "line-color": ["step", ["zoom"], colors[3], 13, ["get", "color"]],
             "line-width": [
               "interpolate",
               ["linear"],
@@ -114,6 +161,16 @@ export default function MapView({
   useEffect(() => {
     if (!map) return;
     const source = map.getSource("streets") as GeoJSONSource;
+    (map.getSource("density") as GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: roads
+        .filter((r) => r.score !== null)
+        .map((r) => ({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: center(r) },
+          properties: { count: r.matches },
+        })),
+    });
     source.setData({
       type: "FeatureCollection",
       features: roads.map((r) => ({
