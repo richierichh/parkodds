@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import type { Spot } from "./parking";
-import properties from "../public/properties.json";
+import { advice, stayTier, type Fees, type PaymentModel } from "./payment";
 
 // Only locations present in both Green P Park Modern and our facility inventory.
 const gates: Record<string, string> = {
@@ -9,54 +10,116 @@ const gates: Record<string, string> = {
   "49": "30 Roehampton Avenue",
   "125": "323 Richmond Street East",
 };
+
+let pending: Promise<PaymentModel> | undefined;
+function loadModel() {
+  return (pending ??= fetch("/payment-model.json")
+    .then(async (response) => {
+      if (!response.ok) throw Error();
+      const model = await response.json();
+      if (!model.profiles || !model.trees?.length || model.cuts?.length !== 2)
+        throw Error();
+      return model;
+    })
+    .catch((e) => {
+      pending = undefined;
+      throw e;
+    }));
+}
+
 export default function Guide({
   spot,
-  score,
+  street,
+  date,
+  time,
+  duration,
 }: {
   spot?: Spot;
-  score: number | null;
+  street?: number;
+  date: string;
+  time: string;
+  duration: number;
 }) {
-  const facility = spot && spot.kind !== "street";
-  if (facility && gates[spot.number!] === spot.name)
-    return (
-      <div className="guide">
-        <strong>Gated · Pay as directed</strong>
+  const facility = !!spot && spot.kind !== "street";
+  const gated = facility && gates[spot.number!] === spot.name;
+  const [model, setModel] = useState<PaymentModel | null>();
+  const [fees, setFees] = useState<Fees>("unknown");
+  useEffect(() => {
+    if (facility) return;
+    let active = true;
+    loadModel().then(
+      (value) => {
+        if (active) setModel(value);
+      },
+      () => {
+        if (active) setModel(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [facility]);
+  const tier =
+    !facility && model && street !== undefined
+      ? stayTier(model, street, date, time, duration)
+      : -1;
+  const year = Math.min(2025, Number(date.slice(0, 4)) - 1);
+  return (
+    <div className="guide" aria-live="polite">
+      <strong>{advice(tier, fees, gated)}</strong>
+      {gated ? (
         <a href="https://parking.greenp.com/parking-information/park-modern/">
           Green P entry and exit ↗
         </a>
-      </div>
-    );
-  let tier = score === null ? -1 : score <= 33 ? 0 : score <= 66 ? 1 : 2;
-  if (facility) {
-    const data = (
-      properties as Record<string, { total: number; years: number[][] }>
-    )["P" + spot.number];
-    const days = data?.years.reduce((n, y) => n + y[1], 0);
-    tier = !data || data.total < 30 ? -1 : days <= 48 ? 0 : days < 209 ? 1 : 2;
-  }
-  const action = [
-    "Don’t pay if posted as free",
-    "Skip payment at your own risk",
-    "Pay the posted rate",
-  ];
-  return (
-    <div className="guide">
-      <strong>
-        {tier < 0 ? "Unknown · Check posted rates" : action[tier]}
-      </strong>
-      <div className="tiers" aria-label="Historical ticket activity">
-        {["Low", "Medium", "High"].map((name, i) => (
-          <span key={name} aria-current={tier === i ? "true" : undefined}>
-            {name}
-          </span>
-        ))}
-      </div>
-      <small>
-        {facility
-          ? "Address frequency · all hours"
-          : "Street activity · selected hours"}{" "}
-        · Pay when required
-      </small>
+      ) : (
+        <>
+          <label className="fees">
+            Posted fee for this stay
+            <select
+              value={fees}
+              onChange={(e) => setFees(e.target.value as Fees)}
+            >
+              <option value="unknown">Not checked</option>
+              <option value="paid">Fee applies</option>
+              <option value="free">Free or covered</option>
+            </select>
+          </label>
+          {tier >= 0 ? (
+            <>
+              <div
+                className="tiers"
+                aria-label="Nonpayment ticket activity for this stay"
+              >
+                {["Low", "Medium", "High"].map((name, i) => (
+                  <span
+                    key={name}
+                    aria-current={tier === i ? "true" : undefined}
+                  >
+                    {name}
+                  </span>
+                ))}
+              </div>
+              <small>
+                Nonpayment ticket activity on this block · {duration} min ·{" "}
+                {year} history
+              </small>
+              <small>
+                Block estimate only. Low activity doesn’t waive a fee.
+              </small>
+            </>
+          ) : (
+            <small>
+              {facility
+                ? "No verified nonpayment data inside this facility."
+                : model === undefined
+                  ? "Checking nonpayment activity…"
+                  : model === null
+                    ? "Estimate unavailable."
+                    : "Insufficient nonpayment history for this stay."}
+            </small>
+          )}
+        </>
+      )}
     </div>
   );
 }
