@@ -8,6 +8,7 @@ import {
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { kinds, type Spot } from "./parking";
+import { admit, monitor } from "./admission";
 import { center } from "./streets";
 import type { Road } from "./activity";
 
@@ -34,137 +35,213 @@ export default function MapView({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<Map>();
+  const [fallback, disable] = useState(false);
+  const [immersive, setImmersive] = useState(false);
+  const [tilted, tilt] = useState(false);
+  const marker = useRef(Marker);
   const [error, fail] = useState(false);
   const handler = useRef(pick);
   handler.current = pick;
   useEffect(() => {
-    let m: Map;
-    try {
-      setWorkerUrl("/maplibre-gl-worker.mjs");
-      m = new Map({
-        container: host.current!,
-        center: [-79.391, 43.649],
-        zoom: 15,
-        minZoom: 10,
-        maxZoom: 18,
-        style: {
-          version: 8,
-          sources: {},
-          layers: [
-            {
-              id: "base",
-              type: "background",
-              paint: { "background-color": "#101a2c" },
-            },
-          ],
-        },
-      });
-      m.addControl(new NavigationControl({ showCompass: false }), "top-right");
-      m.on("click", (e) => handler.current(e.lngLat.lng, e.lngLat.lat));
-      m.on("load", () => {
-        m.addSource("streets", {
-          type: "geojson",
-          data: { type: "FeatureCollection", features: [] },
-        });
-        m.addSource("density", {
-          type: "geojson",
-          data: { type: "FeatureCollection", features: [] },
-        });
-        m.addLayer({
-          id: "density",
-          type: "heatmap",
-          source: "density",
-          maxzoom: 13,
-          paint: {
-            "heatmap-weight": [
-              "interpolate",
-              ["linear"],
-              ["get", "count"],
-              0,
-              0,
-              25,
-              1,
-            ],
-            "heatmap-radius": 22,
-            "heatmap-opacity": [
-              "interpolate",
-              ["linear"],
-              ["zoom"],
-              12,
-              0.8,
-              13,
-              0,
-            ],
-            "heatmap-color": [
-              "interpolate",
-              ["linear"],
-              ["heatmap-density"],
-              0,
-              "transparent",
-              0.2,
-              colors[0],
-              0.5,
-              colors[1],
-              1,
-              colors[2],
-            ],
-          },
-        });
-        m.on("zoom", () => onDensity(m.getZoom() < 13));
-        m.addLayer({
-          id: "streets",
-          type: "line",
-          source: "streets",
-          layout: { "line-cap": "round" },
-          paint: {
-            "line-color": ["step", ["zoom"], colors[3], 13, ["get", "color"]],
-            "line-width": [
-              "interpolate",
-              ["linear"],
-              ["zoom"],
-              10,
-              1,
-              15,
-              5,
-              18,
-              13,
-            ],
-          },
-        });
-        m.addLayer({
-          id: "focus",
-          type: "line",
-          source: "streets",
-          filter: ["==", "key", -1],
-          paint: { "line-color": "white", "line-width": 3 },
-        });
-        m.addLayer({
-          id: "names",
-          type: "symbol",
-          source: "streets",
-          minzoom: 13,
-          layout: {
-            "symbol-placement": "line",
-            "text-field": ["get", "name"],
-            "text-font": ["Arial"],
-            "text-size": 12,
-            "text-offset": [0, -1],
-          },
-          paint: {
-            "text-color": "#e2ebfa",
-            "text-halo-color": "#101a2c",
-            "text-halo-width": 2,
-          },
-        });
-        setMap(m);
-      });
-    } catch {
-      fail(true);
-    }
-    return () => {
+    let m: Map | undefined;
+    let released = false;
+    const controller = new AbortController();
+    let cleanup = () => {};
+    let timeout: number;
+    const stop = () => {
+      if (released) return;
+      released = true;
+      controller.abort();
+      clearTimeout(timeout);
+      cleanup();
       m?.remove();
     };
-  }, []);
+    const restore = () => {
+      if (released) return;
+      stop();
+      setMap(undefined);
+      setImmersive(false);
+      tilt(false);
+      disable(true);
+    };
+    async function mount() {
+      const lease = fallback
+        ? undefined
+        : await admit(controller.signal).catch(() => undefined);
+      if (released) return;
+      try {
+        if (lease) {
+          cleanup = monitor(lease, restore);
+          const sdk = (await import("mapbox-gl")).default;
+          if (released) return;
+          if (document.hidden || Date.now() >= lease.expiry || !sdk.supported())
+            return restore();
+          const view = new sdk.Map({
+            container: host.current!,
+            accessToken: lease.token,
+            style: "mapbox://styles/mapbox/standard",
+            config: {
+              basemap: {
+                lightPreset: "night",
+                showPointOfInterestLabels: false,
+                show3dObjects: true,
+              },
+            },
+            center: [-79.391, 43.649],
+            zoom: 15,
+            pitch: innerWidth > 760 ? 46 : 30,
+            minZoom: 10,
+            maxZoom: 18,
+          });
+          view.on("error", () => queueMicrotask(restore));
+          view.addControl(
+            new sdk.NavigationControl({ showCompass: false }),
+            "top-right",
+          );
+          view.on("pitchend", () => tilt(view.getPitch() > 1));
+          marker.current = sdk.Marker as unknown as typeof Marker;
+          // Restrict shared operations below to the common MapLibre/Mapbox API.
+          m = view as unknown as Map;
+          timeout = window.setTimeout(restore, 15000);
+        } else {
+          marker.current = Marker;
+          setWorkerUrl("/maplibre-gl-worker.mjs");
+          m = new Map({
+            container: host.current!,
+            center: [-79.391, 43.649],
+            zoom: 15,
+            minZoom: 10,
+            maxZoom: 18,
+            style: {
+              version: 8,
+              sources: {},
+              layers: [
+                {
+                  id: "base",
+                  type: "background",
+                  paint: { "background-color": "#101a2c" },
+                },
+              ],
+            },
+          });
+          m.addControl(
+            new NavigationControl({ showCompass: false }),
+            "top-right",
+          );
+        }
+        const current = m;
+        current.on("click", (e) => handler.current(e.lngLat.lng, e.lngLat.lat));
+        current.on("load", () => {
+          if (released) return;
+          const m = current;
+          clearTimeout(timeout);
+          setImmersive(!!lease);
+          tilt(m.getPitch() > 1);
+          m.addSource("streets", {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          m.addSource("density", {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          m.addLayer({
+            id: "density",
+            type: "heatmap",
+            source: "density",
+            maxzoom: 13,
+            paint: {
+              "heatmap-weight": [
+                "interpolate",
+                ["linear"],
+                ["get", "count"],
+                0,
+                0,
+                25,
+                1,
+              ],
+              "heatmap-radius": 22,
+              "heatmap-opacity": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                12,
+                0.8,
+                13,
+                0,
+              ],
+              "heatmap-color": [
+                "interpolate",
+                ["linear"],
+                ["heatmap-density"],
+                0,
+                "transparent",
+                0.2,
+                colors[0],
+                0.5,
+                colors[1],
+                1,
+                colors[2],
+              ],
+            },
+          });
+          m.on("zoom", () => onDensity(m.getZoom() < 13));
+          m.addLayer({
+            id: "streets",
+            type: "line",
+            source: "streets",
+            layout: { "line-cap": "round" },
+            paint: {
+              "line-color": ["step", ["zoom"], colors[3], 13, ["get", "color"]],
+              "line-width": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                10,
+                1,
+                15,
+                5,
+                18,
+                13,
+              ],
+            },
+          });
+          m.addLayer({
+            id: "focus",
+            type: "line",
+            source: "streets",
+            filter: ["==", "key", -1],
+            paint: { "line-color": "white", "line-width": 3 },
+          });
+          if (!lease)
+            m.addLayer({
+              id: "names",
+              type: "symbol",
+              source: "streets",
+              minzoom: 13,
+              layout: {
+                "symbol-placement": "line",
+                "text-field": ["get", "name"],
+                "text-font": ["Arial"],
+                "text-size": 12,
+                "text-offset": [0, -1],
+              },
+              paint: {
+                "text-color": "#e2ebfa",
+                "text-halo-color": "#101a2c",
+                "text-halo-width": 2,
+              },
+            });
+          setMap(m);
+        });
+      } catch {
+        if (lease) restore();
+        else fail(true);
+      }
+    }
+    void mount();
+    return stop;
+  }, [fallback]);
   useEffect(() => {
     if (!map) return;
     const source = map.getSource("streets") as GeoJSONSource;
@@ -205,7 +282,9 @@ export default function MapView({
           e.stopPropagation();
           openSpot(s);
         };
-        pins.push(new Marker({ element: el }).setLngLat(s.point).addTo(map!));
+        pins.push(
+          new marker.current({ element: el }).setLngLat(s.point).addTo(map!),
+        );
       }
     }
     refresh();
@@ -230,14 +309,27 @@ export default function MapView({
       duration: 400,
     });
     if (spot) return;
-    const pin = new Marker({ color: "#fff" }).setLngLat(point).addTo(map);
+    const pin = new marker.current({ color: "#fff" })
+      .setLngLat(point)
+      .addTo(map);
     return () => {
       pin.remove();
     };
   }, [map, selected, spot]);
   return (
-    <div id="map" ref={host}>
-      {error && "Map unavailable. Use street search."}
-    </div>
+    <>
+      <div id="map" ref={host}>
+        {error && "Map unavailable. Use street search."}
+      </div>
+      {immersive && map && (
+        <button
+          className="pitch"
+          aria-label={tilted ? "Switch to 2D" : "Switch to 3D"}
+          onClick={() => map.easeTo({ pitch: tilted ? 0 : 50, duration: 550 })}
+        >
+          {tilted ? "2D" : "3D"}
+        </button>
+      )}
+    </>
   );
 }

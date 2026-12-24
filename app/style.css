@@ -461,3 +461,17 @@ section {
   color: white;
   font-weight: bold;
 }
+.pitch {
+  position: fixed;
+  top: 124px;
+  right: 22px;
+  background: white;
+  color: black;
+  z-index: 1;
+}
+@media (max-width: 760px) {
+  .pitch {
+    top: 286px;
+    right: 10px;
+  }
+}
