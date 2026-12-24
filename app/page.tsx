@@ -76,6 +76,15 @@ export default function Home() {
             : "No supported street nearby. Try search."),
     );
   }
+  function gps() {
+    if (!navigator.geolocation) return say("GPS unavailable. Try search.");
+    say("Finding your location…");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords: c }) => pick(c.longitude, c.latitude, c.accuracy),
+      () => say("Location unavailable. Search or tap a street."),
+      { timeout: 10000, enableHighAccuracy: true },
+    );
+  }
   const b = band(r?.score ?? null);
   return (
     <main>
@@ -109,6 +118,9 @@ export default function Home() {
               <X />
             </button>
           )}
+          <button aria-label="Find my location" onClick={gps}>
+            <LocateFixed />
+          </button>
         </div>
         {(message || query || choices.length > 0) && (
           <aside role="status">
