@@ -1,0 +1,278 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font: 15px/1.45 system-ui;
+  color: #152038;
+  background: #101a2c;
+}
+#map {
+  position: fixed;
+  inset: 0;
+  color: white;
+  display: grid;
+  place-items: center;
+}
+header,
+section,
+nav {
+  position: fixed;
+  left: 24px;
+  width: min(386px, calc(100% - 48px));
+}
+header {
+  top: 22px;
+  z-index: 3;
+}
+.brand,
+.search,
+article,
+.title,
+nav,
+.axis {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand {
+  font-size: 25px;
+  color: white;
+  letter-spacing: -1px;
+  font-weight: 800;
+  margin-bottom: 14px;
+  text-shadow: 0 1px 5px black;
+}
+.brand svg {
+  color: #66ffd4;
+}
+small {
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  color: #92a3bc;
+}
+.brand small {
+  color: #afffe4;
+  background: #122e36;
+  padding: 4px 9px;
+  border-radius: 6px;
+}
+.search,
+aside,
+section,
+nav {
+  background: white;
+  box-shadow: 0 8px 32px #020c2140;
+  border-radius: 19px;
+}
+.search {
+  padding: 6px 8px 6px 17px;
+  gap: 8px;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  min-width: 0;
+  min-height: 44px;
+}
+button,
+select,
+summary {
+  cursor: pointer;
+}
+button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  border-radius: 13px;
+}
+button:hover {
+  background: #e8f6f2;
+}
+.search input {
+  flex: 1;
+  font-size: 16px;
+}
+.search button:last-child {
+  background: #153d39;
+  color: #87ffda;
+}
+aside {
+  margin-top: 6px;
+  padding: 12px;
+  max-height: 44dvh;
+  overflow: auto;
+}
+aside button {
+  width: 100%;
+  justify-items: start;
+}
+section {
+  top: 148px;
+  padding: 18px 21px;
+  max-height: calc(100dvh - 205px);
+  overflow: auto;
+}
+.title {
+  width: 100%;
+  justify-content: space-between;
+  padding: 0;
+  font-size: 21px;
+  letter-spacing: -0.6px;
+  text-align: left;
+}
+article {
+  background: #111e32;
+  color: #ccdaec;
+  padding: 14px;
+  border-radius: 15px;
+  margin: 10px 0 16px;
+  font-size: 12px;
+}
+article strong {
+  font-size: 16px;
+  color: white;
+}
+b {
+  font-size: 44px;
+  line-height: 1;
+  letter-spacing: -2px;
+}
+b small {
+  letter-spacing: 0;
+  font-size: 14px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: 1.45fr 1.2fr 1fr;
+  gap: 5px;
+}
+label {
+  font-size: 12px;
+  color: #586478;
+  min-width: 0;
+}
+label > * {
+  margin-top: 4px;
+  background: #eff3f7;
+  border-radius: 8px;
+  width: 100%;
+  padding: 4px;
+  color: #17293e;
+  font-weight: 600;
+  font-size: 13px;
+}
+p,
+details {
+  font-size: 13px;
+  color: #566378;
+  margin: 14px 0 2px;
+}
+a,
+summary {
+  color: #007665;
+  font-weight: 600;
+}
+nav {
+  bottom: 24px;
+  background: #101a2cee;
+  color: white;
+  font-size: 12px;
+  padding: 12px;
+  justify-content: space-around;
+  gap: 4px;
+}
+i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+footer {
+  border-top: 1px solid #ddd;
+  margin-top: 16px;
+  padding-top: 16px;
+}
+footer p {
+  margin: 8px 0 14px;
+}
+.chart {
+  display: flex;
+  align-items: end;
+  height: 70px;
+  gap: 3px;
+  margin-top: 12px;
+}
+.chart div {
+  background: #008876;
+  flex: 1;
+  border-radius: 3px;
+}
+.axis {
+  font-size: 11px;
+  gap: 0;
+}
+.axis span {
+  width: 25%;
+}
+#map .maplibregl-ctrl button {
+  width: 44px;
+  height: 44px;
+}
+#map .maplibregl-ctrl-top-right {
+  top: 14px;
+  right: 12px;
+}
+@media (max-width: 760px) {
+  header,
+  section,
+  nav {
+    left: 10px;
+    width: calc(100% - 20px);
+  }
+  header {
+    top: 9px;
+  }
+  .brand {
+    margin-bottom: 6px;
+    font-size: 21px;
+  }
+  section {
+    top: auto;
+    bottom: 8px;
+    padding: 10px 14px;
+    max-height: calc(100dvh - 172px);
+  }
+  nav {
+    top: 109px;
+    bottom: auto;
+    padding: 7px;
+    font-size: 11px;
+  }
+  #map .maplibregl-ctrl-top-right {
+    top: 137px;
+    right: 0;
+  }
+  article {
+    margin: 4px 0 9px;
+    padding: 10px;
+  }
+  .title {
+    font-size: 18px;
+  }
+  label > * {
+    font-size: 12px;
+    padding: 1px;
+  }
+  b {
+    font-size: 36px;
+  }
+  article strong {
+    font-size: 14px;
+  }
+}
