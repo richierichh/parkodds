@@ -1,4 +1,5 @@
 "use client";
+import Insights from "./Insights";
 import { useEffect, useMemo, useState } from "react";
 import {
   LocateFixed,
@@ -144,7 +145,14 @@ export default function Home() {
       </nav>
       {r && (
         <section>
-          <strong className="title">{label(r)}</strong>
+          <button
+            className="title"
+            onClick={() => expand(!expanded)}
+            aria-expanded={expanded}
+          >
+            <strong>{label(r)}</strong>
+            {expanded ? <ChevronDown /> : <ChevronUp />}
+          </button>
           <article>
             <b style={{ color: r.score === null ? "#687287" : colors[b] }}>
               {r.score ?? "—"}
@@ -197,6 +205,7 @@ export default function Home() {
               City parking rules ↗
             </a>
           </p>
+          {expanded && <Insights road={r} />}
         </section>
       )}
     </main>
