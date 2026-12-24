@@ -24,3 +24,22 @@ assert.equal(
   analyze([...sample, { total: 119, counts: { 0: 5 } }], [[0, 1]]).at(-1).score,
   null,
 );
+
+import { advice, stayTier, stayFeatures } from "./app/payment.ts";
+import { readFileSync } from "node:fs";
+const feesModel = JSON.parse(readFileSync("public/payment-model.json", "utf8"));
+const profile = Array(180).fill(0);
+profile[167] = 2;
+profile[0] = 1;
+profile[1] = 4;
+profile[179] = 7;
+assert.deepEqual(
+  stayFeatures(profile, "2026-12-26", "23:45", 90),
+  [12, 6, 23, 90, 7, 7, 150, 150],
+);
+assert.equal(stayTier(feesModel, -123, "2026-12-24", "12:30", 60), -1);
+assert.equal(advice(0, "paid", false), "Pay the posted rate");
+assert.equal(advice(2, "free", false), "No payment needed for this stay");
+assert.equal(advice(-1, "free", true), "Gated · Pay as directed");
+assert.equal(stayTier(feesModel, 10864288, "2026-12-24", "05:00", 60), 0);
+assert.equal(stayTier(feesModel, 10864288, "2026-12-24", "13:00", 60), 2);

@@ -1,0 +1,133 @@
+"""Predict at least one matched fee ticket on a block during a stay."""
+import csv
+import datetime as dt
+import gzip
+import json
+from collections import defaultdict
+from pathlib import Path
+import numpy as np
+from boost import lgb
+
+DURATIONS = [30, 60, 90, 120, 180, 240]
+FEATURES = ["month", "weekday", "start_hour", "duration", "annual",
+            "month_count", "window_minutes_weighted", "all_days_weighted"]
+
+
+def read():
+    events = defaultdict(lambda: defaultdict(list))
+    with gzip.open("raw/nonpayment.csv.gz", "rt") as stream:
+        for row in csv.DictReader(stream):
+            date = row["date"]
+            year = int(date[:4])
+            day = (dt.date(year,int(date[4:6]),int(date[6:]))-dt.date(year,1,1)).days
+            events[year][row["street_id"]].append(day*1440+int(row["minute"]))
+    return events
+
+
+def calendar(year):
+    start = dt.date(year,1,1)
+    days = (dt.date(year+1,1,1)-start).days
+    months = np.array([(start+dt.timedelta(days=i)).month for i in range(days)])
+    weekday = (start.weekday()+1)%7
+    return months, weekday
+
+
+def profiles(events, year):
+    # Eligibility and every location statistic are fixed before the target year.
+    months, weekday = calendar(year)
+    result = {}
+    for street, times in events[year].items():
+        if len(times)<30:
+            continue
+        minutes = np.array(times)
+        index = ((minutes//1440+weekday)%7)*24+minutes%1440//60
+        result[street] = (np.bincount(index, minlength=168).tolist()+
+                          np.bincount(months[minutes//1440],minlength=13)[1:].tolist())
+    return result
+
+
+def examples(events, year, history):
+    rng = np.random.default_rng(year)
+    months, weekday = calendar(year)
+    # Uniform sampling of windows, including empty days. End exclusive.
+    starts = np.arange(len(months))*1440
+    chunks = []
+    for key, vector in history.items():
+        times = np.sort(np.asarray(events[year].get(key,[]),dtype=int))
+        start = starts+rng.integers(1440,size=len(starts))
+        duration = rng.choice(DURATIONS,size=len(starts))
+        valid = start+duration <= len(months)*1440
+        start, duration = start[valid], duration[valid]
+        label = np.searchsorted(times,start+duration)>np.searchsorted(times,start)
+        chunks.append(np.column_stack([start,duration,label]))
+    rows = np.concatenate(chunks)
+    start, duration, y = rows.T
+    # Reuse each block vector across its sampled days.
+    repeats = [len(c) for c in chunks]
+    keys = np.repeat(np.arange(len(history)),repeats)
+    stats = np.array(list(history.values()))
+    hours = stats[:,:168]
+    daytime = hours.reshape(-1,7,24).sum(axis=1)
+    month = months[start//1440]
+    dow = (weekday+start//1440)%7
+    h = start%1440//60
+    weekly = np.zeros(len(rows),dtype=int)
+    pooled = weekly.copy()
+    for offset in range(5):
+        length = np.clip(start%60+duration-offset*60,0,60)
+        if offset==0:
+            length -= start%60
+        weekly += length*hours[keys,(dow*24+h+offset)%168]
+        pooled += length*daytime[keys,(h+offset)%24]
+    x = np.column_stack([month,dow,h,duration,hours.sum(axis=1)[keys],
+                         stats[keys,167+month],weekly,pooled])
+    return x.astype("f4"),y
+
+
+def flatten(node, output):
+    index = len(output)
+    output.append(None)
+    if "leaf_value" in node:
+        output[index] = node["leaf_value"]
+    else:
+        assert node["decision_type"]=="<="
+        output[index] = [node["split_feature"],node["threshold"],
+                         flatten(node["left_child"],output),flatten(node["right_child"],output)]
+    return index
+
+
+def main():
+    events = read()
+    history = {year:profiles(events,year) for year in range(2022,2026)}
+    x,y = examples(events,2023,history[2022])
+    vx,vy = examples(events,2024,history[2023])
+    train = lgb.Dataset(x,label=y,feature_name=FEATURES)
+    valid = lgb.Dataset(vx,label=vy,reference=train)
+    model = lgb.train(dict(objective="binary",metric="binary_logloss",learning_rate=.07,
+        num_leaves=20,min_data_in_leaf=200,lambda_l2=4,num_threads=4,verbosity=-1,
+        deterministic=True,force_col_wise=True,seed=42,monotone_constraints=[0,0,0,1,0,0,1,1]),
+        train,num_boost_round=180,valid_sets=[valid],callbacks=[lgb.early_stopping(15,verbose=False)])
+    # Cut points are validation quartiles, independent of payment instructions.
+    cuts = np.quantile(model.predict(vx,num_threads=4),[.25,.75])
+    tx,ty = examples(events,2025,history[2024])
+    p = model.predict(tx,num_threads=4)
+    tier = np.searchsorted(cuts,p,side="right")
+    report = dict(training_rows=len(y), validation_rows=len(vy),test_rows=len(ty),
+                  rounds=model.best_iteration, brier=float(np.mean((p-ty)**2)),
+                  constant_brier=float(np.mean((y.mean()-ty)**2)),
+                  observed_by_tier=[float(ty[tier==i].mean()) for i in range(3)],
+                  counts_by_tier=[int(sum(tier==i)) for i in range(3)])
+    print(report, cuts)
+    trees = []
+    for info in model.dump_model()["tree_info"]:
+        tree = []
+        flatten(info["tree_structure"],tree)
+        trees.append(tree)
+    Path("ml/payment-results.json").write_text(json.dumps(report,indent=2)+"\n")
+    export = dict(trees=trees,cuts=cuts.tolist(),profiles={k:v for k,v in history.items() if k>=2023})
+    Path("public/payment-model.json").write_text(json.dumps(export,separators=(",",":")))
+    Path("raw/payment-check.json").write_text(json.dumps([[row.tolist(),float(pred)] for row,pred in zip(tx[::500],p[::500])]))
+
+
+if __name__=="__main__":
+    main()
