@@ -433,3 +433,31 @@ section {
     font-size: 15px;
   }
 }
+.guide {
+  font-size: 14px;
+  margin: 6px 0;
+}
+.guide a,
+.guide small {
+  display: block;
+  font-size: 11px;
+  color: inherit;
+  letter-spacing: 0;
+}
+.tiers {
+  display: flex;
+  gap: 3px;
+  margin: 4px 0;
+}
+.tiers span {
+  background: #eee;
+  text-align: center;
+  flex: 1;
+  font-size: 12px;
+  padding: 3px;
+}
+.tiers [aria-current] {
+  background: black;
+  color: white;
+  font-weight: bold;
+}
