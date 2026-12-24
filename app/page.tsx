@@ -4,14 +4,7 @@ import { parking, kinds, type Kind, type Spot } from "./parking";
 import Frequency, { Capacity } from "./Frequency";
 import Insights from "./Insights";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  LocateFixed,
-  Search,
-  ChevronUp,
-  ChevronDown,
-  ParkingSquare,
-  X,
-} from "lucide-react";
+import { LocateFixed, Search, ChevronUp, ChevronDown, X } from "lucide-react";
 import MapView, { colors, band } from "./MapView";
 import { analyze, windowHours, type Road } from "./activity";
 import { label, distance, search } from "./streets";
@@ -137,6 +130,18 @@ export default function Home() {
       { timeout: 10000, enableHighAccuracy: true },
     );
   }
+  useEffect(() => {
+    const element = document.querySelector("section");
+    const update = () =>
+      document.documentElement.style.setProperty(
+        "--sheet",
+        (element?.clientHeight ?? 0) + "px",
+      );
+    update();
+    const observer = new ResizeObserver(update);
+    if (element) observer.observe(element);
+    return () => observer.disconnect();
+  }, [id, spot, !!r]);
   const b = band(r?.score ?? null);
   return (
     <main>
@@ -152,7 +157,9 @@ export default function Home() {
       />
       <header>
         <div className="brand">
-          <ParkingSquare size={32} />
+          <span aria-hidden="true" className="wordmark">
+            P
+          </span>
           Park Odds <small>TORONTO</small>
         </div>
         <div className="search">
@@ -213,7 +220,7 @@ export default function Home() {
               }}
             >
               <span aria-hidden="true" className={"badge " + k}>
-                P
+                {k === "garage" ? "PG" : k === "surface" ? "PL" : "P"}
               </span>
               {kinds[k]}
             </button>
@@ -259,7 +266,7 @@ export default function Home() {
             <div className="nearby">Nearby street score only · {label(r)}</div>
           )}
           <article>
-            <b style={{ color: r.score === null ? "#687287" : colors[b] }}>
+            <b>
               {r.score ?? "—"}
               <small>/100</small>
             </b>
