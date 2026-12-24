@@ -4,6 +4,7 @@ import datetime as dt
 import gzip
 import json
 import numpy as np
+from spatial import neighbours, nearby_features
 
 START = dt.date(2022, 1, 1)
 DAYS = 1461
@@ -41,6 +42,7 @@ def calendar_features(context, i):
 
 def build():
     keys, kinds, daily = load()
+    adj = neighbours()
     context = np.genfromtxt("ml/context.csv", delimiter=",", skip_header=1, usecols=(1,2,3,4))
     totals = np.zeros(len(keys), dtype=np.int64)
     blocks = []
@@ -65,6 +67,7 @@ def build():
                  days_since=np.where(quarter>0,(hist[:,::-1]>0).argmax(axis=1),91))
         for name,value in calendar_features(context,i).items():
             x[name] = np.full(len(eligible),value)
+        x.update(nearby_features(adj, eligible, daily, i))
         target = daily[eligible,i:i+7].sum(axis=1)
         blocks.append(np.column_stack([eligible,np.full(len(eligible),i),target,*x.values()]).astype("f4"))
     matrix = np.concatenate(blocks)
