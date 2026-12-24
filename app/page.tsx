@@ -234,7 +234,7 @@ export default function Home() {
                   : levels[b] + " activity"}
               </strong>
               <br />
-              Low confidence · 2025 preview
+              Low confidence · 2022–25
             </div>
           </article>
           <div className="fields">
@@ -285,7 +285,7 @@ function ParkingInfo({ spot, road }: { spot: Spot; road?: Road }) {
   if (spot.kind === "street")
     return (
       <div className="spot-info">
-        Street · {spot.count} matched parking-machine tickets in 2025. Block
+        Street · {spot.count} matched parking-machine tickets in 2022–25. Block
         estimate only. Check current signs.
       </div>
     );
