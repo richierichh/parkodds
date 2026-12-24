@@ -17,6 +17,7 @@ export const band = (n: number | null) =>
   n === null ? 3 : n < 34 ? 0 : n < 67 ? 1 : 2;
 
 export default function MapView({
+  location,
   spots,
   spot,
   openSpot,
@@ -25,6 +26,7 @@ export default function MapView({
   pick,
   onDensity,
 }: {
+  location?: { point: [number, number]; accuracy: number };
   spots: Spot[];
   spot?: Spot;
   openSpot: (s: Spot) => void;
@@ -296,6 +298,46 @@ export default function MapView({
   }, [map, spots, spot, openSpot]);
   useEffect(() => {
     if (!map) return;
+    if (location) {
+      map.setFilter("focus", ["==", "key", selected?.id ?? -1]);
+      const dot = document.createElement("div");
+      dot.className = "gps";
+      dot.innerHTML = "<div></div>";
+      const position = new marker.current({ element: dot })
+        .setLngLat(location.point)
+        .addTo(map);
+      const radius = () => {
+        const metresPerPixel =
+          (78271.52 * Math.cos((location.point[1] * Math.PI) / 180)) /
+          Math.pow(2, map.getZoom());
+        dot.style.setProperty(
+          "--size",
+          Math.min(2000, (2 * location.accuracy) / metresPerPixel) + "px",
+        );
+      };
+      radius();
+      map.on("zoom", radius);
+      const mobile = innerWidth <= 760;
+      const bottom =
+        document.querySelector("section")?.getBoundingClientRect().top ??
+        innerHeight;
+      const offset: [number, number] = mobile
+        ? [0, (180 + bottom - innerHeight) / 2]
+        : [190, 0];
+      const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      map.stop().flyTo({
+        center: location.point,
+        zoom: location.accuracy < 50 ? 17.5 : 16,
+        offset,
+        duration: motion ? 1650 : 0,
+        curve: 1.55,
+        easing: (t) => t * t * (3 - 2 * t),
+      });
+      return () => {
+        map.off("zoom", radius);
+        position.remove();
+      };
+    }
     if (!selected && !spot) {
       map.setFilter("focus", ["==", "key", -1]);
       return;
@@ -315,7 +357,7 @@ export default function MapView({
     return () => {
       pin.remove();
     };
-  }, [map, selected, spot]);
+  }, [map, selected, spot, location]);
   return (
     <>
       <div id="map" ref={host}>

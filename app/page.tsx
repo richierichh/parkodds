@@ -17,6 +17,10 @@ import { analyze, windowHours, type Road } from "./activity";
 import { label, distance, search } from "./streets";
 const levels = ["Lower", "Moderate", "Higher", "Unknown"];
 export default function Home() {
+  const [location, locate] = useState<{
+    point: [number, number];
+    accuracy: number;
+  }>();
   const [roads, setRoads] = useState<Road[]>([]);
   const [spot, setSpot] = useState<Spot>();
   const [visible, toggle] = useState<Record<Kind, boolean>>({
@@ -66,6 +70,7 @@ export default function Home() {
   const r = results.find((x) => x.id === id);
   const selected = roads.find((x) => x.id === id);
   function choose(road: Road) {
+    locate(undefined);
     setSpot(undefined);
     select(road.id);
     type("");
@@ -74,6 +79,7 @@ export default function Home() {
     expand(false);
   }
   function pick(x: number, y: number, accuracy = 0) {
+    locate(undefined);
     type("");
     offer([]);
     expand(false);
@@ -98,6 +104,7 @@ export default function Home() {
   }
   const openSpot = useCallback(
     (s: Spot) => {
+      locate(undefined);
       setSpot(s);
       type("");
       offer([]);
@@ -122,7 +129,10 @@ export default function Home() {
     if (!navigator.geolocation) return say("GPS unavailable. Try search.");
     say("Finding your location…");
     navigator.geolocation.getCurrentPosition(
-      ({ coords: c }) => pick(c.longitude, c.latitude, c.accuracy),
+      ({ coords: c }) => {
+        pick(c.longitude, c.latitude, c.accuracy);
+        locate({ point: [c.longitude, c.latitude], accuracy: c.accuracy });
+      },
       () => say("Location unavailable. Search or tap a street."),
       { timeout: 10000, enableHighAccuracy: true },
     );
@@ -131,6 +141,7 @@ export default function Home() {
   return (
     <main>
       <MapView
+        location={location}
         spots={spots}
         spot={spot}
         openSpot={openSpot}
@@ -168,11 +179,17 @@ export default function Home() {
               <X />
             </button>
           )}
-          <button aria-label="Find my location" onClick={gps}>
+          <button
+            aria-pressed={!!location}
+            aria-label="Find my location"
+            onClick={gps}
+          >
             <LocateFixed />
           </button>
         </div>
-        {(message || query || choices.length > 0) && (
+        {((message && (!location || !selected)) ||
+          query ||
+          choices.length > 0) && (
           <aside role="status">
             {message ||
               (query && !choices.length ? "No matching street range" : "")}
@@ -227,7 +244,12 @@ export default function Home() {
             onClick={() => expand(!expanded)}
             aria-expanded={expanded}
           >
-            <strong>{spot?.name ?? label(r)}</strong>
+            <strong>
+              {spot?.name ?? label(r)}
+              {location && (
+                <small> GPS ±{Math.ceil(location.accuracy)} m</small>
+              )}
+            </strong>
             {expanded ? <ChevronDown /> : <ChevronUp />}
           </button>
           {spot && <ParkingInfo spot={spot} />}

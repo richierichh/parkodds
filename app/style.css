@@ -475,3 +475,44 @@ section {
     right: 10px;
   }
 }
+.gps {
+  pointer-events: none;
+  z-index: 4;
+  height: 18px;
+  width: 18px;
+  border: 3px solid black;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 0 2px white;
+}
+.gps div,
+.gps:before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid #fff9;
+}
+.gps div {
+  width: var(--size);
+  height: var(--size);
+  background: #fff2;
+}
+.gps:before {
+  width: 20px;
+  height: 20px;
+  animation: sonar 2s ease-out infinite;
+}
+@keyframes sonar {
+  to {
+    transform: translate(-50%, -50%) scale(4);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gps:before {
+    animation: none;
+  }
+}
