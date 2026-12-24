@@ -12,7 +12,7 @@ import { admit, monitor } from "./admission";
 import { center } from "./streets";
 import type { Road } from "./activity";
 
-export const colors = ["#54e1b0", "#ffbf56", "#ff7169", "#54617a"];
+export const colors = ["#888", "#bbb", "#fff", "#414141"];
 export const band = (n: number | null) =>
   n === null ? 3 : n < 34 ? 0 : n < 67 ? 1 : 2;
 
@@ -121,7 +121,7 @@ export default function MapView({
                 {
                   id: "base",
                   type: "background",
-                  paint: { "background-color": "#101a2c" },
+                  paint: { "background-color": "#131313" },
                 },
               ],
             },
@@ -213,7 +213,11 @@ export default function MapView({
             type: "line",
             source: "streets",
             filter: ["==", "key", -1],
-            paint: { "line-color": "white", "line-width": 3 },
+            paint: {
+              "line-color": "white",
+              "line-width": 1.5,
+              "line-dasharray": [3, 4],
+            },
           });
           if (!lease)
             m.addLayer({
@@ -229,8 +233,8 @@ export default function MapView({
                 "text-offset": [0, -1],
               },
               paint: {
-                "text-color": "#e2ebfa",
-                "text-halo-color": "#101a2c",
+                "text-color": "#e4e4e4",
+                "text-halo-color": "#131313",
                 "text-halo-width": 2,
               },
             });
@@ -279,7 +283,10 @@ export default function MapView({
         el.className = "parking " + s.kind + (s === spot ? " active" : "");
         el.title = kinds[s.kind] + " · " + s.name;
         el.setAttribute("aria-label", el.title);
-        el.innerHTML = "<span>P</span>";
+        el.innerHTML =
+          "<span>" +
+          (s.kind === "garage" ? "PG" : s.kind === "surface" ? "PL" : "P") +
+          "</span>";
         el.onclick = (e) => {
           e.stopPropagation();
           openSpot(s);
@@ -347,13 +354,23 @@ export default function MapView({
     map.easeTo({
       center: point,
       zoom: spot ? Math.max(map.getZoom(), 16) : 16,
-      offset: innerWidth > 760 ? [190, 0] : [0, -65],
+      offset:
+        innerWidth > 760
+          ? [190, 0]
+          : [
+              0,
+              (180 +
+                (document.querySelector("section")?.getBoundingClientRect()
+                  .top ?? innerHeight) -
+                innerHeight) /
+                2,
+            ],
       duration: 400,
     });
     if (spot) return;
-    const pin = new marker.current({ color: "#fff" })
-      .setLngLat(point)
-      .addTo(map);
+    const element = document.createElement("div");
+    element.className = "crosshair";
+    const pin = new marker.current({ element }).setLngLat(point).addTo(map);
     return () => {
       pin.remove();
     };
