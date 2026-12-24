@@ -3,6 +3,7 @@ import { center, label } from "./streets";
 import machines from "../public/machines.json";
 import facilities from "../public/facilities.json";
 export const kinds = { street: "Street", garage: "Garage", surface: "Lot" };
+export const pinLabels = { street: "P", garage: "PG", surface: "PL" };
 export type Kind = keyof typeof kinds;
 export type Spot = {
   kind: Kind;
