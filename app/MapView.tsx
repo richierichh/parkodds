@@ -8,6 +8,7 @@ import {
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { kinds, pinLabels, type Spot } from "./parking";
+import { isGatedGarage } from "./payment";
 import { admit, monitor } from "./admission";
 import { center } from "./streets";
 import type { Road } from "./activity";
@@ -336,12 +337,21 @@ export default function MapView({
         const el = document.createElement("button");
         el.className =
           "parking " + s.kind + (s === highlighted ? " active" : "");
-        el.title = kinds[s.kind] + " · " + s.name;
+        const gated = isGatedGarage(s);
+        el.title =
+          kinds[s.kind] + " · " + s.name + (gated ? " · Gated, payment required" : "");
         el.setAttribute("aria-label", el.title);
         el.setAttribute("aria-pressed", String(s === highlighted));
         const pin = document.createElement("span");
         pin.className = "pin";
         pin.textContent = pinLabels[s.kind];
+        if (gated) {
+          const lock = document.createElement("img");
+          lock.className = "gate-lock";
+          lock.src = "/gate-lock.svg";
+          lock.alt = "";
+          pin.appendChild(lock);
+        }
         el.appendChild(pin);
         el.onclick = (e) => {
           e.stopPropagation();

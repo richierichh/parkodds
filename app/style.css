@@ -256,6 +256,14 @@ aside button {
   padding: 0;
   border: 0;
 }
+.pin .gate-lock {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
 .parking .pin {
   transition: transform 0.16s;
   filter: drop-shadow(0 2px 2px #18365245);
