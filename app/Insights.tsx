@@ -39,10 +39,11 @@ export default function Insights({
       <details>
         <summary>Method, sources & privacy</summary>
         <p>
-          We compare typical tickets per weekday hour across Toronto blocks with
-          120+ total matches. Partial hours count proportionally. Ties share the
-          middle rank. Fewer than three tickets in overlapping hours yields no
-          score. Zero matches cannot establish zero enforcement.
+          We rank Toronto blocks with at least 120 tickets overall and 3 in the
+          selected weekday and time window. Partial hours count proportionally.
+          At least 100 blocks must qualify. Ties share the middle rank. Red
+          means the block ranks 67 or higher among those blocks. The rank does
+          not estimate your chance of a ticket.
         </p>
         <p>
           Street ranges approximate both curbs. Normalized street names and

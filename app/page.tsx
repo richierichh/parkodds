@@ -20,7 +20,7 @@ import {
 import MapView, { colors, band } from "./MapView";
 import { analyze, windowHours, type Road } from "./activity";
 import { label, distance, search } from "./streets";
-const levels = ["Lower", "Moderate", "Higher", "Unknown"];
+const levels = ["Lower", "Moderate", "Higher", "No score"];
 export default function Home() {
   const [location, locate] = useState<{
     point: [number, number];
@@ -251,7 +251,7 @@ export default function Home() {
           ))}
         </div>
         <div className="legend">
-          <strong>Ticket activity</strong>
+          <strong>{density ? "Ticket density" : "Ticket rank"}</strong>
           {density
             ? "Zoom in for parking pins"
             : levels.map((l, i) => (

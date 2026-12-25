@@ -46,19 +46,28 @@ export function expectedCount(
   );
 }
 export function analyze(roads: Road[], hours: [number, number][]) {
-  const values = roads.map((r) => expectedCount(r.counts, hours));
-  const reference = values
-    .filter((_, i) => roads[i].total >= 120)
-    .sort((a, b) => a - b);
-  return roads.map((r, i) => {
-    const matches = hours.reduce((s, [j]) => s + (r.counts[j] || 0), 0);
-    return {
-      ...r,
-      matches,
-      score:
-        r.total >= 120 && matches >= 3 && reference.length >= 100
-          ? rank(reference, values[i])
-          : null,
-    };
+  const reference: number[] = [];
+  const results = roads.map((r) => {
+    let matches = 0,
+      ticketMinutes = 0;
+    for (const [hour, weight] of hours) {
+      const count = r.counts[hour] || 0;
+      matches += count;
+      ticketMinutes += count * Math.round(weight * 60);
+    }
+    const weightedMatches = ticketMinutes / 60;
+    // Use exactly the same sample for ranking and display.
+    const value =
+      r.total >= 120 && weightedMatches >= 3
+        ? expectedCount(r.counts, hours)
+        : null;
+    if (value !== null) reference.push(value);
+    return { ...r, matches, weightedMatches, score: value };
   });
+  reference.sort((a, b) => a - b);
+  for (const r of results) {
+    if (r.score !== null)
+      r.score = reference.length >= 100 ? rank(reference, r.score) : null;
+  }
+  return results;
 }
