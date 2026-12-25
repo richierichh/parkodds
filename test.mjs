@@ -20,6 +20,27 @@ const sample = Array.from({ length: 100 }, () => ({
   counts: { 0: 3 },
 }));
 assert.equal(analyze(sample, [[0, 1]])[0].score, 50);
+// Sparse blocks used to push even the quietest scored block into red.
+const graded = sample.map((r, i) => ({ ...r, counts: { 0: i + 3 } }));
+const sparse = Array.from({ length: 1000 }, () => ({
+  total: 120,
+  counts: { 0: 2 },
+}));
+const ranked = analyze([...graded, ...sparse], [[0, 1]]);
+assert.deepEqual(
+  [ranked[0].score, ranked[49].score, ranked[99].score],
+  [1, 50, 100],
+);
+assert.equal(ranked[100].score, null);
+assert.equal(analyze([...graded.slice(1), ...sparse], [[0, 1]])[0].score, null);
+const halfHour = analyze(
+  [...graded, ...sample.map(() => ({ total: 120, counts: { 0: 6 } }))],
+  [[0, 0.5]],
+);
+assert.equal(halfHour[0].matches, 3);
+assert.equal(halfHour[0].weightedMatches, 1.5);
+assert.equal(halfHour[0].score, null);
+assert.notEqual(halfHour[3].score, null);
 assert.equal(
   analyze([...sample, { total: 119, counts: { 0: 5 } }], [[0, 1]]).at(-1).score,
   null,
