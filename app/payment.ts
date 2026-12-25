@@ -65,9 +65,28 @@ export function stayTier(
   return p < model.cuts[0] ? 0 : p < model.cuts[1] ? 1 : 2;
 }
 
+// Only locations present in both Green P Park Modern and our facility inventory.
+const gates: Record<string, string> = {
+  "26": "37 Queen Street East",
+  "34": "20 Dundas Square",
+  "42": "91 Via Italia",
+  "49": "30 Roehampton Avenue",
+  "125": "323 Richmond Street East",
+};
+
+export function isGatedGarage(spot?: {
+  kind: string;
+  number?: string;
+  name: string;
+}) {
+  return (
+    spot?.kind === "garage" && !!spot.number && gates[spot.number] === spot.name
+  );
+}
+
 export type Fees = "unknown" | "paid" | "free";
 export function advice(tier: number, fees: Fees, gated: boolean) {
-  if (gated) return "Gated · Pay as directed";
+  if (gated) return "Gated garage · Payment required";
   if (fees === "paid") return "Pay the posted rate";
   if (fees === "free") return "No payment needed for this stay";
   if (tier === 0) return "Skip payment only if this stay is free";

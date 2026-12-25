@@ -25,7 +25,12 @@ assert.equal(
   null,
 );
 
-import { advice, stayTier, stayFeatures } from "./app/payment.ts";
+import {
+  advice,
+  isGatedGarage,
+  stayTier,
+  stayFeatures,
+} from "./app/payment.ts";
 import { readFileSync } from "node:fs";
 const feesModel = JSON.parse(readFileSync("public/payment-model.json", "utf8"));
 const profile = Array(180).fill(0);
@@ -40,6 +45,23 @@ assert.deepEqual(
 assert.equal(stayTier(feesModel, -123, "2026-12-24", "12:30", 60), -1);
 assert.equal(advice(0, "paid", false), "Pay the posted rate");
 assert.equal(advice(2, "free", false), "No payment needed for this stay");
-assert.equal(advice(-1, "free", true), "Gated · Pay as directed");
+const garages = JSON.parse(
+  readFileSync("public/facilities.json", "utf8"),
+).filter(isGatedGarage);
+assert.deepEqual(garages.map((g) => g.number).sort(), [
+  "125",
+  "26",
+  "34",
+  "42",
+  "49",
+]);
+assert.equal(isGatedGarage({ ...garages[0], name: "Other address" }), false);
+assert.equal(isGatedGarage({ ...garages[0], kind: "surface" }), false);
+assert.equal(isGatedGarage(undefined), false);
+for (const tier of [-1, 0, 1, 2]) {
+  for (const fee of ["unknown", "free", "paid"]) {
+    assert.equal(advice(tier, fee, true), "Gated garage · Payment required");
+  }
+}
 assert.equal(stayTier(feesModel, 10864288, "2026-12-24", "05:00", 60), 0);
 assert.equal(stayTier(feesModel, 10864288, "2026-12-24", "13:00", 60), 2);
