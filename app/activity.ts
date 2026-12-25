@@ -71,3 +71,29 @@ export function analyze(roads: Road[], hours: [number, number][]) {
   }
   return results;
 }
+
+// Evidence for the historical rank only. Each hex digit stores one bit per
+// year with tickets in that weekday hour, from 2022 (bit 0) to 2025 (bit 3).
+export function rankConfidence(
+  road: { score: number | null; weightedMatches: number },
+  hours: [number, number][],
+  coverage?: string,
+) {
+  if (road.score === null || !coverage || !/^[0-9a-f]{168}$/.test(coverage))
+    return null;
+  let mask = 0;
+  for (const [hour, weight] of hours) {
+    // A few minutes spilling into another hour shouldn't add years of support.
+    if (weight >= 0.25) mask |= parseInt(coverage[hour], 16);
+  }
+  const years = [1, 2, 4, 8].filter((bit) => mask & bit).length;
+  const includes2025 = (mask & 0b1000) !== 0;
+  const includes2024OrLater = (mask & 0b1100) !== 0;
+  const level =
+    road.weightedMatches >= 20 && years >= 3 && includes2025
+      ? "High"
+      : road.weightedMatches >= 10 && years >= 2 && includes2024OrLater
+        ? "Medium"
+        : "Low";
+  return { level, years };
+}
