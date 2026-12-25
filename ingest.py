@@ -70,6 +70,8 @@ NONPAYMENT = {
 events = gzip.open("raw/nonpayment.csv.gz", "wt", compresslevel=2)
 event_writer = csv.writer(events)
 event_writer.writerow(["street_id", "date", "minute"])
+# Each bit records whether this weekday/hour had matches in one of the four years.
+year_masks = defaultdict(lambda: bytearray(168))
 machines = Counter()
 violations = defaultdict(Counter)
 report = {}
@@ -126,6 +128,7 @@ for y in YEARS:
                         machines[key] += 1
                     if desc.strip() in NONPAYMENT:
                         event_writer.writerow([key, day, int(time)//100*60 + int(time)%100])
+                    year_masks[key][calendar_days[day]+int(time)//100] |= 1 << (y-YEARS.start)
                     violations[key][desc] += 1
                 record["counts"][calendar_days[day]+int(time)//100] += 1
                 record["total"] += 1
@@ -147,3 +150,8 @@ for road in roads:
     road["top"] = top[0][0] if top else ""
 for name, data in [("roads",roads), ("machines",machines), ("properties",facilities), ("coverage",report)]:
     Path(f"public/{name}.json").write_text(json.dumps(data,separators=(",",":")))
+
+# One hex digit per hour, Sunday first. Keep coverage independent of map geometry.
+coverage = {r["id"]: "".join(format(mask,"x") for mask in year_masks[r["id"]])
+            for r in roads if r["total"] >= 120}
+Path("public/score-years.json").write_text(json.dumps(coverage, separators=(",",":")))

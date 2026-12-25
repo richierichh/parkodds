@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { windowHours, rank, analyze } from "./app/activity.ts";
+import { windowHours, rank, analyze, rankConfidence } from "./app/activity.ts";
 assert.deepEqual(windowHours("2026-12-26", "23:45", 90), [
   [167, 0.25],
   [0, 1],
@@ -41,6 +41,31 @@ assert.equal(halfHour[0].matches, 3);
 assert.equal(halfHour[0].weightedMatches, 1.5);
 assert.equal(halfHour[0].score, null);
 assert.notEqual(halfHour[3].score, null);
+const evidence = (weightedMatches, digit) =>
+  rankConfidence(
+    { score: 50, weightedMatches },
+    [[0, 1]],
+    digit?.padEnd(168, "0"),
+  );
+assert.equal(evidence(9, "f").level, "Low");
+assert.equal(evidence(10, "5").level, "Medium");
+assert.equal(evidence(20, "7").level, "Medium");
+assert.equal(evidence(20, "b").level, "High");
+assert.equal(evidence(60, "3").level, "Low");
+assert.equal(evidence(60, "8").level, "Low");
+assert.equal(evidence(60), null);
+assert.equal(evidence(60, "z"), null);
+assert.equal(rankConfidence(ranked[100], [[0, 1]], "f".repeat(168)), null);
+const weekend = "c".padEnd(167, "0") + "6";
+const supported = { score: 30, weightedMatches: 21 };
+assert.deepEqual(
+  rankConfidence(supported, windowHours("2026-12-26", "23:45", 60), weekend),
+  { level: "High", years: 3 },
+);
+assert.deepEqual(
+  rankConfidence(supported, windowHours("2026-12-26", "23:59", 60), weekend),
+  { level: "Medium", years: 2 },
+);
 assert.equal(
   analyze([...sample, { total: 119, counts: { 0: 5 } }], [[0, 1]]).at(-1).score,
   null,
