@@ -44,7 +44,7 @@ export default function Frequency({
   );
   const scope = facility
     ? "Municipal property at this address"
-    : "Block history";
+    : "All violations on this block";
   return (
     <div className="frequency">
       <div className="scope">{scope} · 2022–25</div>

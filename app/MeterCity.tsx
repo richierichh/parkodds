@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Map, NavigationControl, setWorkerUrl } from "maplibre-gl";
 import { Search, LocateFixed, X } from "lucide-react";
 import { rank } from "./activity";
-import { colors, band } from "./MapView";
+const colors = ["#219476", "#d58a2b", "#dd6050", "#b2bfcd"];
+const band = (n: number | null) =>
+  n === null ? 3 : n < 34 ? 0 : n < 67 ? 1 : 2;
 
 const cities = {
   "New York": {

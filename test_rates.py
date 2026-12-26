@@ -22,3 +22,13 @@ class RateTests(unittest.TestCase):
                        " Weekend Rates: Day Maximum : $7.00 Night Maximum (6pm – 7am): $8.00", "150")
         self.assertEqual(result["weekend"]["night"], 800)
         self.assertEqual(result["weekday"]["night"], 900)
+
+    def test_custom_boundaries(self):
+        schedule = BASE.replace("7am", "9am")
+        self.assertEqual(parse(schedule, "150")["start"], 540)
+        self.assertIsNone(parse(schedule.replace("6pm", "5pm", 1), "150"))
+
+    def test_weekend_heading(self):
+        schedule = BASE.replace("Sunday & Holidays", "Friday")
+        result = parse(schedule + " Saturday – Sunday Day Maximum (7am – 6pm): NO MAXIMUM Night Maximum (6pm – 7am): $8", "150")
+        self.assertEqual(result["weekend"], dict(half=300, day=None, night=800))

@@ -13,54 +13,34 @@ import {
   ChevronUp,
   ChevronDown,
   X,
-
   CalendarDays,
   Clock3,
   Hourglass,
   ChartNoAxesColumn,
-  ArrowUpRight,
+  ArrowRight,
 } from "lucide-react";
-import MapView, { colors, band } from "./MapView";
-import { analyze, rankConfidence, windowHours, type Road } from "./activity";
+import MapView from "./MapView";
+import { levels, unknown, mapTiers, type PaymentModel } from "./payment";
+import { windowHours, type Road } from "./activity";
 import { center, label, distance, search } from "./streets";
-const levels = ["Lower", "Moderate", "Higher", "No score"];
-function evidenceLabel(
-  road: ReturnType<typeof analyze>[number],
-  hours: ReturnType<typeof windowHours>,
-  coverage?: Record<number, string>,
-) {
-  if (road.estimated)
-    return "Low confidence · Same hours across all days + block history";
-  if (road.score === null) {
-    if (road.total < 120) return "Too little block history";
-    if (road.weightedMatches < 3) return "Too few tickets in this window";
-    return "Too few comparable blocks";
-  }
-  if (!coverage) return "Checking coverage…";
-  const evidence = rankConfidence(road, hours, coverage[road.id]);
-  if (!evidence) return "Confidence unavailable";
-  const { level, years } = evidence;
-  return (
-    level +
-    " confidence" +
-    (years ? ` · Matches in ${years} ${years === 1 ? "year" : "years"}` : "")
-  );
-}
-
 export default function Home() {
   const [city, setCity] = useState<City>("Toronto");
   const picker = <CityPicker city={city} change={setCity} />;
-  return city === "Toronto" ? <Toronto picker={picker} /> :
-    <MeterCity key={city} city={city} picker={picker} />;
+  return city === "Toronto" ? (
+    <Toronto picker={picker} />
+  ) : (
+    <MeterCity key={city} city={city} picker={picker} />
+  );
 }
 
-function Toronto({picker}: {picker: React.ReactNode}) {
+function Toronto({ picker }: { picker: React.ReactNode }) {
   const [location, locate] = useState<{
     point: [number, number];
     accuracy: number;
   }>();
+  const [pickedPoint, setPickedPoint] = useState<[number, number]>();
   const [roads, setRoads] = useState<Road[]>([]);
-  const [coverage, setCoverage] = useState<Record<number, string>>();
+  const [model, setModel] = useState<PaymentModel | null>();
   const [spot, setSpot] = useState<Spot>();
   const [visible, toggle] = useState<Record<Kind, boolean>>({
     street: true,
@@ -111,14 +91,24 @@ function Toronto({picker}: {picker: React.ReactNode}) {
     };
   }, []);
   const [duration, setDuration] = useState(60);
-  const [density, setDensity] = useState(false);
   const [cheap, setCheap] = useState(false);
   const [expanded, expand] = useState(false);
   useEffect(() => {
-    fetch("/score-years.json")
-      .then((response) => (response.ok ? response.json() : {}))
-      .then(setCoverage)
-      .catch(() => setCoverage({}));
+    fetch("/payment-model.json")
+      .then((response) => {
+        if (!response.ok) throw Error();
+        return response.json();
+      })
+      .then((data) => {
+        if (
+          !data.trees?.length ||
+          !data.profiles?.[2025] ||
+          data.cuts?.length !== 4
+        )
+          throw Error();
+        setModel(data);
+      })
+      .catch(() => setModel(null));
     fetch("/roads.json")
       .then((r) => r.json())
       .then((data: Road[]) => {
@@ -135,14 +125,24 @@ function Toronto({picker}: {picker: React.ReactNode}) {
     () => (date && time ? windowHours(date, time, duration) : []),
     [date, time, duration],
   );
-  const results = useMemo(
-    () => (hours.length ? analyze(roads, hours) : []),
-    [roads, hours],
+  const tiers = useMemo(
+    () => mapTiers(model, date, time, duration),
+    [model, date, time, duration],
   );
-  const r = results.find((x) => x.id === id);
-  const selected = roads.find((x) => x.id === id);
+  const r = roads.find((road) => road.id === id);
+  const facility = spot && spot.kind !== "street";
+  const street = !facility && r ? r.id : undefined;
+  const compare = () => {
+    setCheap(true);
+    if (pickedPoint) {
+      offer([]);
+      say("");
+    }
+    expand(false);
+  };
   function choose(road: Road) {
     locate(undefined);
+    setPickedPoint(undefined);
     setSpot(undefined);
     select(road.id);
     type("");
@@ -162,35 +162,29 @@ function Toronto({picker}: {picker: React.ReactNode}) {
       .sort((a, b) => a.d - b.d);
     if (nearby.length === 1) return choose(nearby[0].road);
     select(undefined);
+    setPickedPoint([x, y]);
+    if (cheap) {
+      say("");
+      return;
+    }
     offer(nearby.map((x) => x.road));
     say(
       (accuracy ? "GPS ±" + Math.ceil(accuracy) + " m · " : "") +
-        (nearby.length ? "Choose your street" : "No supported street nearby. Try search."),
+        (nearby.length
+          ? "Choose your street"
+          : "No supported street nearby. Try search."),
     );
   }
-  const openSpot = useCallback(
-    (s: Spot) => {
-      locate(undefined);
-      setSpot(s);
-      type("");
-      offer([]);
-      say("");
-      expand(false);
-      let closest = s.road;
-      if (!closest) {
-        let best = 150;
-        for (const road of roads) {
-          const d = distance(road, ...s.point);
-          if (d < best) {
-            best = d;
-            closest = road;
-          }
-        }
-      }
-      select(closest?.id);
-    },
-    [roads],
-  );
+  const openSpot = useCallback((s: Spot) => {
+    locate(undefined);
+    setPickedPoint(undefined);
+    setSpot(s);
+    type("");
+    offer([]);
+    say("");
+    expand(false);
+    select(s.road?.id);
+  }, []);
   function gps() {
     if (!navigator.geolocation) return say("GPS unavailable. Try search.");
     say("Finding your location…");
@@ -214,7 +208,7 @@ function Toronto({picker}: {picker: React.ReactNode}) {
     const observer = new ResizeObserver(update);
     if (element) observer.observe(element);
     return () => observer.disconnect();
-  }, [id, spot, !!r, cheap]);
+  }, [id, spot, !!r, cheap, pickedPoint]);
   useEffect(() => {
     const panel = document.querySelector("section");
     if (!panel) return;
@@ -223,7 +217,6 @@ function Toronto({picker}: {picker: React.ReactNode}) {
       : "smooth";
     panel.scrollTo({ top: expanded ? panel.scrollHeight : 0, behavior });
   }, [expanded]);
-  const b = band(r?.score ?? null);
   return (
     <main>
       <MapView
@@ -231,9 +224,9 @@ function Toronto({picker}: {picker: React.ReactNode}) {
         spots={spots}
         spot={spot}
         openSpot={openSpot}
-        onDensity={setDensity}
-        roads={results}
-        selected={selected}
+        tiers={tiers}
+        roads={roads}
+        selected={facility ? undefined : r}
         pick={pick}
       />
       <header>
@@ -306,7 +299,10 @@ function Toronto({picker}: {picker: React.ReactNode}) {
               aria-pressed={visible[k]}
               onClick={() => {
                 toggle({ ...visible, [k]: !visible[k] });
-                if (spot?.kind === k) setSpot(undefined);
+                if (spot?.kind === k) {
+                  if (spot.kind !== "street" && cheap) setPickedPoint(spot.point);
+                  setSpot(undefined);
+                }
               }}
             >
               <span aria-hidden="true" className={"badge pin " + k}>
@@ -316,19 +312,27 @@ function Toronto({picker}: {picker: React.ReactNode}) {
             </button>
           ))}
         </div>
-        <div className="legend">
-          <strong>{density ? "Ticket density" : "Ticket rank"}</strong>
-          {density
-            ? "Zoom in for parking pins"
-            : levels.map((l, i) => (
-                <span key={l}>
-                  <i style={{ background: colors[i] }} />
-                  {l}
-                </span>
-              ))}
+        <div
+          className="legend activity-legend"
+          aria-label="Nonpayment ticket activity"
+        >
+          <strong>Nonpayment</strong>
+          {[...levels, unknown].map(({ name, color }) => (
+            <span key={name}>
+              <i style={{ background: color }} />
+              {name}
+            </span>
+          ))}
         </div>
       </nav>
-      {(spot || r) && (
+      {pickedPoint && !cheap && !spot && !r && (
+        <section aria-label="Nearby parking">
+          <button className="compare-link" onClick={compare}>
+            Find cheapest nearby <ArrowRight size={17} />
+          </button>
+        </section>
+      )}
+      {(spot || r || (pickedPoint && cheap)) && (
         <section
           key={JSON.stringify([cheap, spot?.number, id])}
           aria-label="Parking details"
@@ -343,18 +347,19 @@ function Toronto({picker}: {picker: React.ReactNode}) {
             >
               Gamble
             </button>
-            <button
-              aria-pressed={cheap}
-              onClick={() => {
-                setCheap(true);
-                expand(false);
-              }}
-            >
+            <button aria-pressed={cheap} onClick={compare}>
               Cheapest
             </button>
           </div>
-          {cheap || !r ? (
-            <strong>{spot?.name ?? label(r!)}</strong>
+          {cheap || facility ? (
+            <strong>
+              {spot?.name ??
+                (r
+                  ? label(r)
+                  : location
+                    ? "Near my location"
+                    : "Near selected point")}
+            </strong>
           ) : (
             <button
               className="title"
@@ -370,7 +375,7 @@ function Toronto({picker}: {picker: React.ReactNode}) {
               {expanded ? <ChevronDown /> : <ChevronUp />}
             </button>
           )}
-          {!cheap && spot && <ParkingInfo spot={spot} />}
+          {!cheap && facility && <ParkingInfo spot={spot} />}
           <div className="schedule">
             <button
               aria-pressed={!scheduled}
@@ -457,78 +462,53 @@ function Toronto({picker}: {picker: React.ReactNode}) {
           </div>
           {cheap ? (
             <Prices
-              key={JSON.stringify([date, time, duration, location?.point])}
-              spots={spots}
-              origin={location?.point ?? spot?.point ?? center(r!)}
+              key={JSON.stringify([
+                date,
+                time,
+                duration,
+                location?.point,
+                pickedPoint,
+              ])}
+              spots={inventory}
+              street={street !== undefined ? r : undefined}
+              origin={
+                location?.point ?? spot?.point ?? pickedPoint ?? center(r!)
+              }
               date={date}
               time={time}
               minutes={duration}
             />
           ) : (
             <>
-              {!r ? (
-                <p>No nearby street score available.</p>
-              ) : (
-                <>
-                  {spot && spot.kind !== "street" && (
-                    <div className="nearby">
-                      Nearby street score only · {label(r)}
-                    </div>
-                  )}
-                  <article className={"score level-" + b}>
-                    <b>
-                      {r.score ?? "—"}
-                      <small>/100</small>
-                    </b>
-                    <div>
-                      <strong>
-                        {r.score === null
-                          ? "Insufficient data"
-                          : levels[b] + " activity"}
-                      </strong>
-                      <br />
-                      {r.estimated ? "Estimated rank" : "All violations"} ·
-                      2022–25
-                      <br />
-                      {evidenceLabel(r, hours, coverage)}
-                    </div>
-                  </article>
-                  <p className="rules">
-                    <span>Historical rank only. Follow posted signs.</span>{" "}
-                    <a href="https://www.toronto.ca/services-payments/streets-parking-transportation/parking/">
-                      City rules <ArrowUpRight size={14} />
-                    </a>
-                  </p>
-                </>
-              )}
               <Guide
-                key={JSON.stringify([
-                  spot?.kind,
-                  spot?.number,
-                  r?.id,
-                  date,
-                  time,
-                  duration,
-                ])}
+                key={street ?? spot?.number}
                 spot={spot}
-                street={r?.id}
+                street={street}
+                tier={tiers[street] ?? -1}
+                status={
+                  model === undefined ? "loading" : model ? "ready" : "error"
+                }
                 date={date}
                 time={time}
                 duration={duration}
               />
-              <Frequency road={r} spot={spot} hours={hours} />
-              {r && (
-                <>
-                  {expanded && <Insights road={r} />}
-                  <button
-                    className="trends"
-                    aria-expanded={expanded}
-                    onClick={() => expand(!expanded)}
-                  >
-                    <ChartNoAxesColumn size={17} />
-                    {expanded ? "Hide ticket trends" : "View ticket trends"}
-                  </button>
-                </>
+              <button className="compare-link" onClick={compare}>
+                Find cheapest nearby <ArrowRight size={17} />
+              </button>
+              <button
+                className="trends"
+                aria-expanded={expanded}
+                onClick={() => expand(!expanded)}
+              >
+                <ChartNoAxesColumn size={17} />
+                {expanded ? "Hide" : "View"}{" "}
+                {facility ? "property history" : "all violations & method"}
+              </button>
+              {expanded && (
+                <div className="history">
+                  <Frequency road={r} spot={spot} hours={hours} />
+                  {!facility && r && <Insights road={r} />}
+                </div>
               )}
             </>
           )}
@@ -539,13 +519,6 @@ function Toronto({picker}: {picker: React.ReactNode}) {
 }
 
 function ParkingInfo({ spot }: { spot: Spot }) {
-  if (spot.kind === "street")
-    return (
-      <div className="spot-info">
-        Street parking · {spot.count?.toLocaleString()} machine{" "}
-        {spot.count === 1 ? "ticket" : "tickets"} · 2022–25
-      </div>
-    );
   return (
     <div className="spot-info">
       <a href={spot.url} target="_blank" rel="noopener noreferrer">

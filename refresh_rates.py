@@ -87,6 +87,15 @@ def parse(text, key):
     if rolling and base[2] == "sunday":
         terms = dict(half=half, day=None, night=None)
         return dict(result, weekday=terms, weekend=terms, stayCap=cents(rolling[1]))
+    # Some seven-day schedules publish different, but complementary, boundaries.
+    if base[2] == "sunday":
+        daily = re.fullmatch(
+            r"daymaximum\(([1-9]|1[01])am-([1-9]|1[01])pm\):" + LIMIT +
+            r"nightmaximum\(\2pm-\1am\):" + LIMIT, body)
+        if daily:
+            terms = dict(half=half, day=cents(daily[3]), night=cents(daily[4]))
+            return dict(start=int(daily[1])*60, end=(12+int(daily[2]))*60,
+                        weekday=terms, weekend=terms, **({"event": True} if event else {}))
     standard = re.match(DAY + NIGHT, body)
     if not standard:
         return None
@@ -96,7 +105,7 @@ def parse(text, key):
     if base[2] == "friday":
         separate = re.fullmatch("saturday" + DAY + NIGHT + "sunday" + DAY + NIGHT, tail)
         combined = re.fullmatch(
-            r"(?:sat/sun/holidays|weekendrates:|saturday&sunday)"
+            r"(?:sat/sun/holidays|saturday-sunday|weekendrates:|saturday&sunday)"
             r"(?:halfhour:" + MONEY + r")?daymaximum(?:\(7am-6pm\))?:"
             + LIMIT + "(?:saturday)?" + NIGHT + "(?:sunday" + NIGHT + ")?",
             tail,

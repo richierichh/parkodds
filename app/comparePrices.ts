@@ -65,7 +65,7 @@ export function comparePrices(
 ) {
   return spots
     .flatMap((spot) => {
-      if (!spot.number || spot.kind === "street") return [];
+      if (!spot.number) return [];
       const metres = Math.hypot(
         (spot.point[0] - origin[0]) * 80500,
         (spot.point[1] - origin[1]) * 111000,
@@ -76,14 +76,13 @@ export function comparePrices(
         quote && /^\d+(\.\d{0,2})?$/.test(quote)
           ? Math.round(Number(quote) * 100)
           : null;
-      const rate = rates[spot.number];
+      const rate = spot.kind === "street" ? undefined : rates[spot.number];
       const fresh = rate && now - Date.parse(rate.checked) < 15 * 86400000;
       const estimate = fresh ? stayCost(rate, date, time, minutes) : null;
       return [{ spot, metres, posted, estimate, rate }];
     })
     .sort(
       (a, b) =>
-        Number(b.posted !== null) - Number(a.posted !== null) ||
         (a.posted ?? a.estimate ?? Infinity) -
           (b.posted ?? b.estimate ?? Infinity) ||
         a.metres - b.metres,
