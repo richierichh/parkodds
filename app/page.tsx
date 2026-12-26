@@ -1,5 +1,6 @@
 "use client";
 import { clockLabel, localStart, upcoming } from "./schedule";
+import MeterCity, { CityPicker, type City } from "./MeterCity";
 import Prices from "./Prices";
 import Guide from "./Guide";
 import { parking, kinds, pinLabels, type Kind, type Spot } from "./parking";
@@ -47,6 +48,13 @@ function evidenceLabel(
 }
 
 export default function Home() {
+  const [city, setCity] = useState<City>("Toronto");
+  const picker = <CityPicker city={city} change={setCity} />;
+  return city === "Toronto" ? <Toronto picker={picker} /> :
+    <MeterCity key={city} city={city} picker={picker} />;
+}
+
+function Toronto({picker}: {picker: React.ReactNode}) {
   const [location, locate] = useState<{
     point: [number, number];
     accuracy: number;
@@ -234,6 +242,7 @@ export default function Home() {
             P
           </span>
           <span className="brand-name">Park Odds</span>
+          {picker}
         </div>
         <div className="search">
           <Search size={20} aria-hidden="true" />
