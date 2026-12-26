@@ -1,4 +1,5 @@
 "use client";
+import Insights from "./Insights";
 import { useEffect, useMemo, useState } from "react";
 import {
   LocateFixed,
@@ -21,6 +22,7 @@ export default function Home() {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [duration, setDuration] = useState(60);
+  const [density, setDensity] = useState(false);
   const [expanded, expand] = useState(false);
   useEffect(() => {
     const [d, t] = new Date()
@@ -76,10 +78,24 @@ export default function Home() {
             : "No supported street nearby. Try search."),
     );
   }
+  function gps() {
+    if (!navigator.geolocation) return say("GPS unavailable. Try search.");
+    say("Finding your location…");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords: c }) => pick(c.longitude, c.latitude, c.accuracy),
+      () => say("Location unavailable. Search or tap a street."),
+      { timeout: 10000, enableHighAccuracy: true },
+    );
+  }
   const b = band(r?.score ?? null);
   return (
     <main>
-      <MapView roads={results} selected={selected} pick={pick} />
+      <MapView
+        onDensity={setDensity}
+        roads={results}
+        selected={selected}
+        pick={pick}
+      />
       <header>
         <div className="brand">
           <ParkingSquare size={32} />
@@ -109,6 +125,9 @@ export default function Home() {
               <X />
             </button>
           )}
+          <button disabled={!roads.length} aria-label="Find my location" onClick={gps}>
+            <LocateFixed />
+          </button>
         </div>
         {(message || query || choices.length > 0) && (
           <aside role="status">
@@ -123,16 +142,25 @@ export default function Home() {
         )}
       </header>
       <nav>
-        {levels.map((l, i) => (
-          <span key={l}>
-            <i style={{ background: colors[i] }} />
-            {l}
-          </span>
-        ))}
+        {density
+          ? "Ticket density · green to red · scored blocks"
+          : levels.map((l, i) => (
+              <span key={l}>
+                <i style={{ background: colors[i] }} />
+                {l}
+              </span>
+            ))}
       </nav>
       {r && (
         <section>
-          <strong className="title">{label(r)}</strong>
+          <button
+            className="title"
+            onClick={() => expand(!expanded)}
+            aria-expanded={expanded}
+          >
+            <strong>{label(r)}</strong>
+            {expanded ? <ChevronDown /> : <ChevronUp />}
+          </button>
           <article>
             <b style={{ color: r.score === null ? "#687287" : colors[b] }}>
               {r.score ?? "—"}
@@ -185,6 +213,7 @@ export default function Home() {
               City parking rules ↗
             </a>
           </p>
+          {expanded && <Insights road={r} />}
         </section>
       )}
     </main>
