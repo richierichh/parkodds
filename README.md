@@ -18,13 +18,13 @@ The four archives cover 1,461 days from 2022 through 2025. Of 8,276,581 records,
 
 Scores compare against all segments with at least 120 matches across four years. Windows use Toronto wall-clock hours and approximate partial hours uniformly. The density view weights scored segment midpoints by overlapping whole-hour counts. Data loads in one roughly 16 MB uncompressed file. Profile on real phones before release.
 
-This build uses MapLibre only. Mapbox 3D, global admission controls and provider reconciliation are outstanding. Keep paid services off. No public deployment or user testing has been performed.
+MapLibre runs by default. Optional Mapbox Standard 3D uses the [quota Worker](quota/README.md). Production billing remains disabled. Provider usage reconciliation requires an owner-supplied report. No public deployment or user testing has been performed.
 
 ## Parking layers
 
-Use the Street, Garage and Lot legend buttons to filter parking markers at zoom 13 and above. Blue street markers identify block midpoints with matched 2022–25 parking-machine violations. They are a historical proxy and do not identify individual stalls, all legal curb spaces or current availability. Run `python3 ingest.py` with the source files above to regenerate them.
+Use the Street, Garage and Lot legend buttons to filter parking markers at zoom 13 and above. White P street markers identify block midpoints with matched 2022–25 parking-machine violations. They are a historical proxy and do not identify individual stalls, all legal curb spaces or current availability. Run `python3 ingest.py` with the source files above to regenerate them.
 
-Purple garage and teal lot markers come from [Green P Parking 2019](https://open.toronto.ca/dataset/green-p-parking/) under the Toronto licence above. Run `python3 facilities.py` to regenerate. The snapshot excludes private facilities outside Green P and may contain closed or changed locations. Capacity is historical. Facility cards use the closest mapped street within 150 metres for context. The score does not describe parking inside a facility.
+Black PG garage and grey PL lot markers come from [Green P Parking 2019](https://open.toronto.ca/dataset/green-p-parking/) under the Toronto licence above. Run `python3 facilities.py` to regenerate. The snapshot excludes private facilities outside Green P and may contain closed or changed locations. Capacity is historical. Facility cards use the closest mapped street within 150 metres for context. The score does not describe parking inside a facility.
 
 ## Ticket frequency
 
@@ -41,4 +41,11 @@ Use Python 3.9+ and run `python3 verify.py` after ingestion, then `python3 train
 - `location-days.csv.gz` contains nonzero recorded counts by local date and location. Numeric IDs are Toronto Centreline segments. P-prefixed IDs identify Green P properties.
 - `weekly.csv.gz` contains 1,767,954 Monday-start examples for locations with 30 or more cumulative tickets before the target week. It includes zero-ticket weeks. Features cover prior 7, 28 and 91 days and active days in the prior 28 days. The target is recorded tickets during the next seven days starting on the row date.
 - Train on 2022–23, validate on 2024 and reserve 2025 for final testing. Weeks spanning calendar years are omitted. This is a rolling one-week forecast with prior observations available at each cutoff. Avoid random splits and full-period scores, current occupancy, or future totals as predictors.
-- A trailing four-week mean produced 1.637 tickets per location-week mean absolute error on validation. Compare future models separately for streets and facilities and by traffic volume. No model is trained or served. The selected cohort excludes sparse locations until they meet the threshold. Closures, underreporting and address changes may appear as zeros.
+- A trailing four-week mean produced 1.637 tickets per location-week mean absolute error on validation. Compare future models separately for streets and facilities and by traffic volume. The separate [model comparison](ml/README.md) trains offline models. No forecasts are served. The selected cohort excludes sparse locations until they meet the threshold. Closures, underreporting and address changes may appear as zeros.
+
+
+## Information window
+
+The payment guide is presentation only. Street levels use existing 0–33, 34–66 and 67–100 rank bands. Facility levels use all-hour address activity over 2022–25. Fewer than 30 matches is unknown. Up to 48 ticketing days is low, 49–208 medium, and 209 or more high. These approximate monthly and weekly frequencies and are provisional. Five exact number and address matches from [Green P Park Modern](https://parking.greenp.com/parking-information/park-modern/) override the scale. Other sites may also have gates. The guide cannot determine whether payment is required. Check posted rates, signs and gate instructions.
+
+Click the location crosshair to fly to the GPS fix. The dot marks the fix while the ring approximates reported accuracy. Reduced motion skips the animation. GPS coordinates remain in browser memory.
