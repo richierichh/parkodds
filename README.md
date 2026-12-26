@@ -14,14 +14,31 @@ To publish just the first change for review, run `git push origin 1eb2e33:refs/h
 
 Contains information licensed under the [Open Government Licence – Toronto](https://open.toronto.ca/open-data-licence/). Sources are [Toronto Centreline](https://open.toronto.ca/dataset/toronto-centreline-tcl/) and [Parking Tickets](https://open.toronto.ca/dataset/parking-tickets/). Run `sh download.sh` with Python 3 to refresh. The centreline is a live source and may change.
 
-The 2025 archive contains 2,051,175 rows. Filters retained 1,504,304 and exact street and parity ranges uniquely matched 1,285,540. The preview covers 40,606 road segments. Search returns ranges, not verified civic addresses. No manual precision audit has been performed. Location codes and private-property filtering still need validation.
+The four archives cover 1,461 days from 2022 through 2025. Of 8,276,581 records, 5,784,475 were street candidates and 5,334,239 matched a unique normalized street and address range. Municipal property tickets are handled separately. See `public/coverage.json` for annual results. A 92.2% match rate measures coverage. Precision has not been audited. Reusing a single street network across historical years can introduce errors where streets changed. Search returns ranges.
 
-Scores compare against all segments with at least 30 yearly matches. Windows use Toronto wall-clock hours and approximate partial hours uniformly. The density view weights scored segment midpoints by overlapping whole-hour counts. Data loads in one roughly 11 MB uncompressed file. Profile on real phones before release.
+Scores compare against all segments with at least 120 matches across four years. Windows use Toronto wall-clock hours and approximate partial hours uniformly. The density view weights scored segment midpoints by overlapping whole-hour counts. Data loads in one roughly 16 MB uncompressed file. Profile on real phones before release.
 
 This build uses MapLibre only. Mapbox 3D, global admission controls and provider reconciliation are outstanding. Keep paid services off. No public deployment or user testing has been performed.
 
 ## Parking layers
 
-Use the Street, Garage and Lot legend buttons to filter parking markers at zoom 13 and above. Blue street markers identify block midpoints with matched 2025 parking-machine violations. They are a historical proxy and do not identify individual stalls, all legal curb spaces or current availability. Run `python3 ingest.py` with the source files above to regenerate them.
+Use the Street, Garage and Lot legend buttons to filter parking markers at zoom 13 and above. Blue street markers identify block midpoints with matched 2022–25 parking-machine violations. They are a historical proxy and do not identify individual stalls, all legal curb spaces or current availability. Run `python3 ingest.py` with the source files above to regenerate them.
 
 Purple garage and teal lot markers come from [Green P Parking 2019](https://open.toronto.ca/dataset/green-p-parking/) under the Toronto licence above. Run `python3 facilities.py` to regenerate. The snapshot excludes private facilities outside Green P and may contain closed or changed locations. Capacity is historical. Facility cards use the closest mapped street within 150 metres for context. The score does not describe parking inside a facility.
+
+## Ticket frequency
+
+One ticketing day means one or more qualifying tickets on a local calendar date. The denominator includes every day in the archives, even if a facility was closed or the parking rules changed. There is no observation of uneventful patrols, parked vehicle exposure, or individual risk. Missing matches cannot establish a lack of enforcement.
+
+Green P histories use 58,130 municipal property tickets matched to a unique normalized facility address with AT or blank location qualifiers and no cross street. There are matches for 138 of 252 facilities, including 16 of 32 garages. Multiple properties may share an address. The match does not establish which stall or garage level was involved.
+
+[Parking Occupancy](https://open.toronto.ca/dataset/parking-occupancy/) supplies quarterly capacity and average daily peak occupancy for 129 facilities matched by both car park number and address. Run `python3 occupancy.py` to regenerate from cached `raw/occ.csv` or download if missing. This context is separate from ticket scoring. Quarterly peaks cannot measure exposure at a specific time.
+
+## Forecasting dataset
+
+Use Python 3.9+ and run `python3 verify.py` after ingestion, then `python3 training.py`. Both compressed CSVs stay under ignored `raw/` and outside the web export.
+
+- `location-days.csv.gz` contains nonzero recorded counts by local date and location. Numeric IDs are Toronto Centreline segments. P-prefixed IDs identify Green P properties.
+- `weekly.csv.gz` contains 1,767,954 Monday-start examples for locations with 30 or more cumulative tickets before the target week. It includes zero-ticket weeks. Features cover prior 7, 28 and 91 days and active days in the prior 28 days. The target is recorded tickets during the next seven days starting on the row date.
+- Train on 2022–23, validate on 2024 and reserve 2025 for final testing. Weeks spanning calendar years are omitted. This is a rolling one-week forecast with prior observations available at each cutoff. Avoid random splits and full-period scores, current occupancy, or future totals as predictors.
+- A trailing four-week mean produced 1.637 tickets per location-week mean absolute error on validation. Compare future models separately for streets and facilities and by traffic volume. No model is trained or served. The selected cohort excludes sparse locations until they meet the threshold. Closures, underreporting and address changes may appear as zeros.
