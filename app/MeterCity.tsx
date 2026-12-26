@@ -93,7 +93,10 @@ export default function MeterCity({
     );
     const controller = new AbortController();
     fetch("/" + config.id + ".json", { signal: controller.signal })
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("Meter data unavailable");
+        return r.json();
+      })
       .then((d) => {
         setData(d);
         say("");
@@ -158,7 +161,7 @@ export default function MeterCity({
           "circle-stroke-width": 3,
         },
       });
-      m.on("click", "meters", (e) => select(Number(e.features![0].id)));
+      m.on("click", "meters", (e) => choose(Number(e.features![0].id)));
       m.on("mouseenter", "meters", () => {
         m.getCanvas().style.cursor = "pointer";
       });
@@ -247,7 +250,9 @@ export default function MeterCity({
     say("");
   }
   function locate() {
+    type("");
     if (!data || !navigator.geolocation) return say("Location unavailable.");
+    say("Finding your location…");
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         let best = 2000,
@@ -266,6 +271,7 @@ export default function MeterCity({
         else choose(index);
       },
       () => say("Location unavailable. Search a street instead."),
+      { timeout: 10000 },
     );
   }
   const result = meter && scores[meter[6]];
@@ -290,7 +296,7 @@ export default function MeterCity({
               if (e.key === "Escape") type("");
             }}
           />
-          <button aria-label="Nearest meter" onClick={locate}>
+          <button aria-label="Nearest meter" disabled={!data} onClick={locate}>
             <LocateFixed size={19} />
           </button>
         </div>
