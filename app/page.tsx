@@ -46,7 +46,7 @@ export default function Home() {
         setRoads(data);
         say("");
         select(
-          data.find((r) => r.id === 7929394)?.id ??
+          data.find((r) => r.id === 10864288)?.id ??
             data.reduce((a, b) => (a.total > b.total ? a : b)).id,
         );
       })
@@ -232,7 +232,21 @@ export default function Home() {
         <section key={spot?.name ?? id}>
           <strong>{spot.name}</strong>
           <ParkingInfo spot={spot} />
-          <Guide spot={spot} score={null} />
+          <Guide
+            key={JSON.stringify([
+              spot?.kind,
+              spot?.number,
+              undefined,
+              date,
+              time,
+              duration,
+            ])}
+            spot={spot}
+            street={undefined}
+            date={date}
+            time={time}
+            duration={duration}
+          />
           <Frequency spot={spot} hours={hours} />
           <p>No nearby street score available.</p>
         </section>
@@ -253,26 +267,6 @@ export default function Home() {
             {expanded ? <ChevronDown /> : <ChevronUp />}
           </button>
           {spot && <ParkingInfo spot={spot} />}
-          <Guide spot={spot} score={r.score} />
-          <Frequency road={r} spot={spot} hours={hours} />
-          {spot && spot.kind !== "street" && (
-            <div className="nearby">Nearby street score only · {label(r)}</div>
-          )}
-          <article>
-            <b>
-              {r.score ?? "—"}
-              <small>/100</small>
-            </b>
-            <div>
-              <strong>
-                {r.score === null
-                  ? "Insufficient data"
-                  : levels[b] + " activity"}
-              </strong>
-              <br />
-              Low confidence · 2022–25
-            </div>
-          </article>
           <div className="fields">
             <label>
               Toronto date
@@ -304,6 +298,40 @@ export default function Home() {
               </select>
             </label>
           </div>
+          <Guide
+            key={JSON.stringify([
+              spot?.kind,
+              spot?.number,
+              r.id,
+              date,
+              time,
+              duration,
+            ])}
+            spot={spot}
+            street={r.id}
+            date={date}
+            time={time}
+            duration={duration}
+          />
+          <Frequency road={r} spot={spot} hours={hours} />
+          {spot && spot.kind !== "street" && (
+            <div className="nearby">Nearby street score only · {label(r)}</div>
+          )}
+          <article>
+            <b>
+              {r.score ?? "—"}
+              <small>/100</small>
+            </b>
+            <div>
+              <strong>
+                {r.score === null
+                  ? "Insufficient data"
+                  : levels[b] + " activity"}
+              </strong>
+              <br />
+              All violations · 2022–25 · Low confidence
+            </div>
+          </article>
           <p>
             Historical rank, not ticket probability. Follow posted signs.{" "}
             <a href="https://www.toronto.ca/services-payments/streets-parking-transportation/parking/">

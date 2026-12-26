@@ -60,6 +60,16 @@ def locate(address):
     return hits[0] if len(hits) == 1 else None
 
 
+# Explicit failure-to-pay or activate a machine. Exclude generic property tickets.
+NONPAYMENT = {
+    "PARK MACHINE-REQD FEE NOT PAID", "PARKING MACH-NOT USED/NO FEE",
+    "MOBILE ZONE - REQ FEE NOT PAID", "PARK-FAIL TO ACTIVATE MACHINE",
+    "PARK-FAIL TO ACTIVATE METER", "PARK - METER NOT USED",
+    "PARK FAIL TO DEPOSIT FEE METER",
+}
+events = gzip.open("raw/nonpayment.csv.gz", "wt", compresslevel=2)
+event_writer = csv.writer(events)
+event_writer.writerow(["street_id", "date", "minute"])
 machines = Counter()
 violations = defaultdict(Counter)
 report = {}
@@ -114,6 +124,8 @@ for y in YEARS:
                     stats["street"] += 1
                     if desc in ("PARK MACHINE-REQD FEE NOT PAID","PARK-FAIL TO ACTIVATE MACHINE"):
                         machines[key] += 1
+                    if desc.strip() in NONPAYMENT:
+                        event_writer.writerow([key, day, int(time)//100*60 + int(time)%100])
                     violations[key][desc] += 1
                 record["counts"][calendar_days[day]+int(time)//100] += 1
                 record["total"] += 1
@@ -129,6 +141,7 @@ for y in YEARS:
     report[y] = stats
     print(y, stats, flush=True)
 export.close()
+events.close()
 for road in roads:
     top = violations[road["id"]].most_common(1)
     road["top"] = top[0][0] if top else ""
