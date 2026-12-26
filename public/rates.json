@@ -1,0 +1,1506 @@
+{
+  "1": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1900,
+      "half": 450,
+      "night": 800
+    },
+    "weekend": {
+      "day": 1100,
+      "half": 450,
+      "night": 800
+    }
+  },
+  "104": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1400,
+      "half": 250,
+      "night": 1000
+    },
+    "weekend": {
+      "day": 1400,
+      "half": 250,
+      "night": 1000
+    }
+  },
+  "106": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 275,
+      "night": 900
+    },
+    "weekend": {
+      "day": null,
+      "half": 275,
+      "night": 900
+    }
+  },
+  "109": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1400,
+      "half": 250,
+      "night": 1000
+    },
+    "weekend": {
+      "day": 1400,
+      "half": 250,
+      "night": 1000
+    }
+  },
+  "11": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1600,
+      "half": 300,
+      "night": 600
+    },
+    "weekend": {
+      "day": 600,
+      "half": 300,
+      "night": 600
+    }
+  },
+  "110": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1200,
+      "half": 250,
+      "night": 800
+    },
+    "weekend": {
+      "day": 1200,
+      "half": 250,
+      "night": 800
+    }
+  },
+  "130": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 200,
+      "night": 600
+    },
+    "weekend": {
+      "day": null,
+      "half": 200,
+      "night": 600
+    }
+  },
+  "141": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 125,
+      "night": 500
+    },
+    "weekend": {
+      "day": null,
+      "half": 125,
+      "night": 500
+    }
+  },
+  "142": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1000,
+      "half": 175,
+      "night": 600
+    },
+    "weekend": {
+      "day": 1000,
+      "half": 175,
+      "night": 600
+    }
+  },
+  "144": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 225,
+      "night": 700
+    },
+    "weekend": {
+      "day": null,
+      "half": 225,
+      "night": 700
+    }
+  },
+  "149": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1000,
+      "half": 200,
+      "night": 600
+    },
+    "weekend": {
+      "day": 1000,
+      "half": 200,
+      "night": 600
+    }
+  },
+  "150": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "firstHour": 150,
+    "start": 420,
+    "weekday": {
+      "day": 1200,
+      "half": 300,
+      "night": 900
+    },
+    "weekend": {
+      "day": 1200,
+      "half": 300,
+      "night": 900
+    }
+  },
+  "155": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1100,
+      "half": 175,
+      "night": 800
+    },
+    "weekend": {
+      "day": 1100,
+      "half": 175,
+      "night": 800
+    }
+  },
+  "156": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1300,
+      "half": 250,
+      "night": 900
+    },
+    "weekend": {
+      "day": 1300,
+      "half": 250,
+      "night": 900
+    }
+  },
+  "157": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1300,
+      "half": 175,
+      "night": 900
+    },
+    "weekend": {
+      "day": 1300,
+      "half": 175,
+      "night": 900
+    }
+  },
+  "158": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1300,
+      "half": 250,
+      "night": 800
+    },
+    "weekend": {
+      "day": 1300,
+      "half": 250,
+      "night": 800
+    }
+  },
+  "164": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1700,
+      "half": 250,
+      "night": 800
+    },
+    "weekend": {
+      "day": 1700,
+      "half": 250,
+      "night": 800
+    }
+  },
+  "167": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 325,
+      "night": 1000
+    },
+    "weekend": {
+      "day": null,
+      "half": 325,
+      "night": 1000
+    }
+  },
+  "17": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1300,
+      "half": 275,
+      "night": 800
+    },
+    "weekend": {
+      "day": 1300,
+      "half": 275,
+      "night": 800
+    }
+  },
+  "170": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1000,
+      "half": 175,
+      "night": 500
+    },
+    "weekend": {
+      "day": 1000,
+      "half": 175,
+      "night": 500
+    }
+  },
+  "171": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1500,
+      "half": 225,
+      "night": 1000
+    },
+    "weekend": {
+      "day": 1500,
+      "half": 225,
+      "night": 1000
+    }
+  },
+  "173": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 175,
+      "night": 500
+    },
+    "weekend": {
+      "day": null,
+      "half": 175,
+      "night": 500
+    }
+  },
+  "178": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1300,
+      "half": 225,
+      "night": 600
+    },
+    "weekend": {
+      "day": 1300,
+      "half": 225,
+      "night": 600
+    }
+  },
+  "18": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 800,
+      "half": 200,
+      "night": 600
+    },
+    "weekend": {
+      "day": 800,
+      "half": 200,
+      "night": 600
+    }
+  },
+  "183": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 700,
+      "half": 175,
+      "night": 500
+    },
+    "weekend": {
+      "day": 700,
+      "half": 175,
+      "night": 500
+    }
+  },
+  "185": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 600,
+      "half": 150,
+      "night": 400
+    },
+    "weekend": {
+      "day": 600,
+      "half": 150,
+      "night": 400
+    }
+  },
+  "186": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 600,
+      "half": 150,
+      "night": 400
+    },
+    "weekend": {
+      "day": 700,
+      "half": 150,
+      "night": 400
+    }
+  },
+  "187": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 800,
+      "half": 175,
+      "night": 500
+    },
+    "weekend": {
+      "day": 800,
+      "half": 175,
+      "night": 500
+    }
+  },
+  "19": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1200,
+      "half": 200,
+      "night": 600
+    },
+    "weekend": {
+      "day": 1200,
+      "half": 200,
+      "night": 600
+    }
+  },
+  "195": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 250,
+      "night": 800
+    },
+    "weekend": {
+      "day": null,
+      "half": 250,
+      "night": 800
+    }
+  },
+  "20": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1000,
+      "half": 225,
+      "night": 500
+    },
+    "weekend": {
+      "day": 1000,
+      "half": 225,
+      "night": 500
+    }
+  },
+  "200": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 600,
+      "half": 175,
+      "night": 600
+    },
+    "weekend": {
+      "day": 600,
+      "half": 175,
+      "night": 600
+    }
+  },
+  "205": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 2200,
+      "half": 325,
+      "night": 800
+    },
+    "weekend": {
+      "day": 2200,
+      "half": 325,
+      "night": 800
+    }
+  },
+  "21": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1000,
+      "half": 225,
+      "night": 500
+    },
+    "weekend": {
+      "day": 1000,
+      "half": 225,
+      "night": 500
+    }
+  },
+  "212": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "sunday": {
+      "day": 1100,
+      "half": 525,
+      "night": 1400
+    },
+    "weekday": {
+      "day": null,
+      "half": 525,
+      "night": 1400
+    },
+    "weekend": {
+      "day": 1100,
+      "half": 525,
+      "night": 1400
+    }
+  },
+  "216": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 425,
+      "night": 900
+    },
+    "weekend": {
+      "day": null,
+      "half": 375,
+      "night": 900
+    }
+  },
+  "217": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1200,
+      "half": 200,
+      "night": 500
+    },
+    "weekend": {
+      "day": 1200,
+      "half": 200,
+      "night": 500
+    }
+  },
+  "218": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1000,
+      "half": 225,
+      "night": 600
+    },
+    "weekend": {
+      "day": 1000,
+      "half": 225,
+      "night": 600
+    }
+  },
+  "219": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 350,
+      "night": 800
+    },
+    "weekend": {
+      "day": null,
+      "half": 350,
+      "night": 800
+    }
+  },
+  "220": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 225,
+      "night": 800
+    },
+    "weekend": {
+      "day": null,
+      "half": 225,
+      "night": 800
+    }
+  },
+  "223": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 275,
+      "night": 800
+    },
+    "weekend": {
+      "day": 500,
+      "half": 275,
+      "night": 800
+    }
+  },
+  "226": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1000,
+      "half": 200,
+      "night": 700
+    },
+    "weekend": {
+      "day": 1000,
+      "half": 200,
+      "night": 700
+    }
+  },
+  "227": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 525,
+      "night": 1500
+    },
+    "weekend": {
+      "day": 800,
+      "half": 525,
+      "night": 1500
+    }
+  },
+  "228": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1300,
+      "half": 225,
+      "night": 600
+    },
+    "weekend": {
+      "day": 1300,
+      "half": 225,
+      "night": 600
+    }
+  },
+  "229": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 250,
+      "night": 1000
+    },
+    "weekend": {
+      "day": null,
+      "half": 250,
+      "night": 1000
+    }
+  },
+  "231": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1500,
+      "half": 250,
+      "night": 900
+    },
+    "weekend": {
+      "day": 800,
+      "half": 250,
+      "night": 800
+    }
+  },
+  "235": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 175,
+      "night": 900
+    },
+    "weekend": {
+      "day": null,
+      "half": 175,
+      "night": 900
+    }
+  },
+  "240": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1100,
+      "half": 225,
+      "night": 700
+    },
+    "weekend": {
+      "day": 1100,
+      "half": 225,
+      "night": 700
+    }
+  },
+  "244": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1300,
+      "half": 225,
+      "night": 800
+    },
+    "weekend": {
+      "day": 1300,
+      "half": 225,
+      "night": 800
+    }
+  },
+  "248": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 275,
+      "night": 800
+    },
+    "weekend": {
+      "day": null,
+      "half": 275,
+      "night": 800
+    }
+  },
+  "251": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 175,
+      "night": 700
+    },
+    "weekend": {
+      "day": null,
+      "half": 175,
+      "night": 700
+    }
+  },
+  "256": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1000,
+      "half": 200,
+      "night": 700
+    },
+    "weekend": {
+      "day": 1000,
+      "half": 200,
+      "night": 700
+    }
+  },
+  "28": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1000,
+      "half": 225,
+      "night": 700
+    },
+    "weekend": {
+      "day": 1000,
+      "half": 225,
+      "night": 700
+    }
+  },
+  "282": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 225,
+      "night": 1000
+    },
+    "weekend": {
+      "day": null,
+      "half": 225,
+      "night": 1000
+    }
+  },
+  "283": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "stayCap": 1000,
+    "weekday": {
+      "day": null,
+      "half": 175,
+      "night": null
+    },
+    "weekend": {
+      "day": null,
+      "half": 175,
+      "night": null
+    }
+  },
+  "286": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 2000,
+      "half": 275,
+      "night": 600
+    },
+    "weekend": {
+      "day": 800,
+      "half": 275,
+      "night": 600
+    }
+  },
+  "288": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 250,
+      "night": null
+    },
+    "weekend": {
+      "day": null,
+      "half": 250,
+      "night": null
+    }
+  },
+  "29": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 2000,
+      "half": 350,
+      "night": 600
+    },
+    "weekend": {
+      "day": 800,
+      "half": 350,
+      "night": 600
+    }
+  },
+  "3": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 400,
+      "night": 1200
+    },
+    "weekend": {
+      "day": 1200,
+      "half": 400,
+      "night": 1200
+    }
+  },
+  "34": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "sunday": {
+      "day": 1600,
+      "half": 450,
+      "night": 1200
+    },
+    "weekday": {
+      "day": 2300,
+      "half": 450,
+      "night": 1200
+    },
+    "weekend": {
+      "day": 2500,
+      "half": 450,
+      "night": 1200
+    }
+  },
+  "36": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "event": true,
+    "start": 420,
+    "weekday": {
+      "day": 2400,
+      "half": 450,
+      "night": 1000
+    },
+    "weekend": {
+      "day": 900,
+      "half": 400,
+      "night": 900
+    }
+  },
+  "403": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1800,
+      "half": 350,
+      "night": 1000
+    },
+    "weekend": {
+      "day": 1800,
+      "half": 350,
+      "night": 1000
+    }
+  },
+  "41": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1100,
+      "half": 225,
+      "night": 600
+    },
+    "weekend": {
+      "day": 1100,
+      "half": 225,
+      "night": 600
+    }
+  },
+  "410": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1400,
+      "half": 275,
+      "night": 500
+    },
+    "weekend": {
+      "day": 1400,
+      "half": 275,
+      "night": 500
+    }
+  },
+  "411": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1200,
+      "half": 175,
+      "night": 500
+    },
+    "weekend": {
+      "day": 1200,
+      "half": 175,
+      "night": 500
+    }
+  },
+  "412": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1600,
+      "half": 325,
+      "night": 700
+    },
+    "weekend": {
+      "day": 2000,
+      "half": 325,
+      "night": 700
+    }
+  },
+  "414": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1200,
+      "half": 125,
+      "night": 500
+    },
+    "weekend": {
+      "day": 1200,
+      "half": 125,
+      "night": 500
+    }
+  },
+  "45": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 250,
+      "night": 1000
+    },
+    "weekend": {
+      "day": null,
+      "half": 250,
+      "night": 1000
+    }
+  },
+  "48": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1100,
+      "half": 200,
+      "night": 700
+    },
+    "weekend": {
+      "day": 1100,
+      "half": 200,
+      "night": 700
+    }
+  },
+  "505": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 250,
+      "night": 800
+    },
+    "weekend": {
+      "day": null,
+      "half": 250,
+      "night": 800
+    }
+  },
+  "506": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 500,
+      "half": 150,
+      "night": 400
+    },
+    "weekend": {
+      "day": 500,
+      "half": 150,
+      "night": 400
+    }
+  },
+  "508": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 600,
+      "half": 150,
+      "night": 500
+    },
+    "weekend": {
+      "day": 600,
+      "half": 150,
+      "night": 500
+    }
+  },
+  "51": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1600,
+      "half": 300,
+      "night": 1200
+    },
+    "weekend": {
+      "day": 1600,
+      "half": 300,
+      "night": 1300
+    }
+  },
+  "511": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 500,
+      "half": 125,
+      "night": 350
+    },
+    "weekend": {
+      "day": 500,
+      "half": 125,
+      "night": 350
+    }
+  },
+  "519": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 800,
+      "half": 175,
+      "night": 500
+    },
+    "weekend": {
+      "day": 800,
+      "half": 175,
+      "night": 500
+    }
+  },
+  "521": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 275,
+      "night": 700
+    },
+    "weekend": {
+      "day": null,
+      "half": 275,
+      "night": 700
+    }
+  },
+  "55": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 150,
+      "night": 500
+    },
+    "weekend": {
+      "day": null,
+      "half": 150,
+      "night": 500
+    }
+  },
+  "58": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1800,
+      "half": 325,
+      "night": 800
+    },
+    "weekend": {
+      "day": 1000,
+      "half": 325,
+      "night": 800
+    }
+  },
+  "602": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 150,
+      "night": 600
+    },
+    "weekend": {
+      "day": null,
+      "half": 150,
+      "night": 600
+    }
+  },
+  "651": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 500,
+      "half": 125,
+      "night": 350
+    },
+    "weekend": {
+      "day": 500,
+      "half": 125,
+      "night": 350
+    }
+  },
+  "652": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 800,
+      "half": 175,
+      "night": 500
+    },
+    "weekend": {
+      "day": 800,
+      "half": 175,
+      "night": 500
+    }
+  },
+  "653": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 800,
+      "half": 125,
+      "night": 600
+    },
+    "weekend": {
+      "day": 800,
+      "half": 125,
+      "night": 600
+    }
+  },
+  "654": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 900,
+      "half": 150,
+      "night": 600
+    },
+    "weekend": {
+      "day": 900,
+      "half": 150,
+      "night": 600
+    }
+  },
+  "660": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "sunday": {
+      "day": 500,
+      "half": 150,
+      "night": 400
+    },
+    "weekday": {
+      "day": 600,
+      "half": 150,
+      "night": 500
+    },
+    "weekend": {
+      "day": 600,
+      "half": 150,
+      "night": 400
+    }
+  },
+  "661": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 500,
+      "half": 125,
+      "night": 300
+    },
+    "weekend": {
+      "day": 500,
+      "half": 125,
+      "night": 300
+    }
+  },
+  "663": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 600,
+      "half": 125,
+      "night": 350
+    },
+    "weekend": {
+      "day": 600,
+      "half": 125,
+      "night": 350
+    }
+  },
+  "667": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 500,
+      "half": 100,
+      "night": 300
+    },
+    "weekend": {
+      "day": 500,
+      "half": 100,
+      "night": 300
+    }
+  },
+  "68": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1400,
+      "half": 300,
+      "night": 800
+    },
+    "weekend": {
+      "day": 1400,
+      "half": 300,
+      "night": 800
+    }
+  },
+  "706": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 800,
+      "half": 200,
+      "night": 300
+    },
+    "weekend": {
+      "day": 800,
+      "half": 200,
+      "night": 300
+    }
+  },
+  "78": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 2000,
+      "half": 300,
+      "night": 800
+    },
+    "weekend": {
+      "day": 2000,
+      "half": 300,
+      "night": 800
+    }
+  },
+  "80": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 800,
+      "half": 200,
+      "night": 600
+    },
+    "weekend": {
+      "day": 800,
+      "half": 200,
+      "night": 600
+    }
+  },
+  "82": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1000,
+      "half": 225,
+      "night": 600
+    },
+    "weekend": {
+      "day": 1000,
+      "half": 225,
+      "night": 600
+    }
+  },
+  "84": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 900,
+      "half": 225,
+      "night": 350
+    },
+    "weekend": {
+      "day": 900,
+      "half": 225,
+      "night": 350
+    }
+  },
+  "85": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1500,
+      "half": 325,
+      "night": 900
+    },
+    "weekend": {
+      "day": 1500,
+      "half": 325,
+      "night": 900
+    }
+  },
+  "87": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 275,
+      "night": 900
+    },
+    "weekend": {
+      "day": null,
+      "half": 275,
+      "night": 900
+    }
+  },
+  "88": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1200,
+      "half": 250,
+      "night": 900
+    },
+    "weekend": {
+      "day": 1200,
+      "half": 250,
+      "night": 900
+    }
+  },
+  "91": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1200,
+      "half": 250,
+      "night": 800
+    },
+    "weekend": {
+      "day": 1200,
+      "half": 250,
+      "night": 800
+    }
+  },
+  "93": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1300,
+      "half": 275,
+      "night": 900
+    },
+    "weekend": {
+      "day": 1300,
+      "half": 275,
+      "night": 900
+    }
+  },
+  "96": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "event": true,
+    "start": 420,
+    "weekday": {
+      "day": 2500,
+      "half": 325,
+      "night": 800
+    },
+    "weekend": {
+      "day": 2500,
+      "half": 325,
+      "night": 800
+    }
+  }
+}
