@@ -1,10 +1,22 @@
 "use client";
 import Guide from "./Guide";
-import { parking, kinds, type Kind, type Spot } from "./parking";
+import { parking, kinds, pinLabels, type Kind, type Spot } from "./parking";
 import Frequency, { Capacity } from "./Frequency";
 import Insights from "./Insights";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { LocateFixed, Search, ChevronUp, ChevronDown, X } from "lucide-react";
+import {
+  LocateFixed,
+  Search,
+  ChevronUp,
+  ChevronDown,
+  X,
+  MapPin,
+  CalendarDays,
+  Clock3,
+  Hourglass,
+  ChartNoAxesColumn,
+  ArrowUpRight,
+} from "lucide-react";
 import MapView, { colors, band } from "./MapView";
 import { analyze, windowHours, type Road } from "./activity";
 import { label, distance, search } from "./streets";
@@ -21,9 +33,10 @@ export default function Home() {
     garage: true,
     surface: true,
   });
+  const inventory = useMemo(() => parking(roads), [roads]);
   const spots = useMemo(
-    () => parking(roads).filter((s) => visible[s.kind]),
-    [roads, visible],
+    () => inventory.filter((s) => visible[s.kind]),
+    [inventory, visible],
   );
   const [id, select] = useState<number>();
   const [query, type] = useState("");
@@ -136,6 +149,14 @@ export default function Home() {
     if (element) observer.observe(element);
     return () => observer.disconnect();
   }, [id, spot, !!r]);
+  useEffect(() => {
+    const panel = document.querySelector("section");
+    if (!panel) return;
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "instant"
+      : "smooth";
+    panel.scrollTo({ top: expanded ? panel.scrollHeight : 0, behavior });
+  }, [expanded]);
   const b = band(r?.score ?? null);
   return (
     <main>
@@ -151,13 +172,16 @@ export default function Home() {
       />
       <header>
         <div className="brand">
-          <span aria-hidden="true" className="wordmark">
+          <span aria-hidden="true" className="wordmark pin street">
             P
           </span>
-          Park Odds <small>TORONTO</small>
+          <span className="brand-name">Park Odds</span>
+          <small>
+            <MapPin size={14} /> Toronto
+          </small>
         </div>
         <div className="search">
-          <Search />
+          <Search size={20} aria-hidden="true" />
           <input
             aria-label="Toronto address"
             placeholder="Search address or street"
@@ -201,7 +225,7 @@ export default function Home() {
           </aside>
         )}
       </header>
-      <nav>
+      <nav aria-label="Parking filters and map legend">
         <div className="parking-key">
           {(Object.keys(kinds) as Kind[]).map((k) => (
             <button
@@ -212,24 +236,27 @@ export default function Home() {
                 if (spot?.kind === k) setSpot(undefined);
               }}
             >
-              <span aria-hidden="true" className={"badge " + k}>
-                {k === "garage" ? "PG" : k === "surface" ? "PL" : "P"}
+              <span aria-hidden="true" className={"badge pin " + k}>
+                {pinLabels[k]}
               </span>
               {kinds[k]}
             </button>
           ))}
         </div>
-        {density
-          ? "Ticket density · Zoom in for parking icons"
-          : levels.map((l, i) => (
-              <span key={l}>
-                <i style={{ background: colors[i] }} />
-                {l}
-              </span>
-            ))}
+        <div className="legend">
+          <strong>Ticket activity</strong>
+          {density
+            ? "Zoom in for parking pins"
+            : levels.map((l, i) => (
+                <span key={l}>
+                  <i style={{ background: colors[i] }} />
+                  {l}
+                </span>
+              ))}
+        </div>
       </nav>
       {spot && !r && (
-        <section key={spot?.name ?? id}>
+        <section key={spot?.name ?? id} aria-label="Parking details">
           <strong>{spot.name}</strong>
           <ParkingInfo spot={spot} />
           <Guide
@@ -252,7 +279,7 @@ export default function Home() {
         </section>
       )}
       {r && (
-        <section key={spot?.name ?? id}>
+        <section key={spot?.name ?? id} aria-label="Parking details">
           <button
             className="title"
             onClick={() => expand(!expanded)}
@@ -269,7 +296,9 @@ export default function Home() {
           {spot && <ParkingInfo spot={spot} />}
           <div className="fields">
             <label>
-              Toronto date
+              <span>
+                <CalendarDays size={14} /> Toronto date
+              </span>
               <input
                 type="date"
                 value={date}
@@ -277,7 +306,9 @@ export default function Home() {
               />
             </label>
             <label>
-              Start
+              <span>
+                <Clock3 size={14} /> Start
+              </span>
               <input
                 type="time"
                 value={time}
@@ -285,7 +316,9 @@ export default function Home() {
               />
             </label>
             <label>
-              Stay
+              <span>
+                <Hourglass size={14} /> Stay
+              </span>
               <select
                 value={duration}
                 onChange={(e) => setDuration(+e.target.value)}
@@ -317,7 +350,7 @@ export default function Home() {
           {spot && spot.kind !== "street" && (
             <div className="nearby">Nearby street score only · {label(r)}</div>
           )}
-          <article>
+          <article className={"score level-" + b}>
             <b>
               {r.score ?? "—"}
               <small>/100</small>
@@ -332,13 +365,21 @@ export default function Home() {
               All violations · 2022–25 · Low confidence
             </div>
           </article>
-          <p>
-            Historical rank, not ticket probability. Follow posted signs.{" "}
+          <p className="rules">
+            <span>Historical rank only. Follow posted signs.</span>{" "}
             <a href="https://www.toronto.ca/services-payments/streets-parking-transportation/parking/">
-              City parking rules ↗
+              City rules <ArrowUpRight size={14} />
             </a>
           </p>
           {expanded && <Insights road={r} />}
+          <button
+            className="trends"
+            aria-expanded={expanded}
+            onClick={() => expand(!expanded)}
+          >
+            <ChartNoAxesColumn size={17} />
+            {expanded ? "Hide ticket trends" : "View ticket trends"}
+          </button>
         </section>
       )}
     </main>
@@ -349,8 +390,8 @@ function ParkingInfo({ spot }: { spot: Spot }) {
   if (spot.kind === "street")
     return (
       <div className="spot-info">
-        Street · {spot.count} matched parking-machine tickets in 2022–25. Block
-        estimate only. Check current signs.
+        Street parking · {spot.count?.toLocaleString()} machine{" "}
+        {spot.count === 1 ? "ticket" : "tickets"} · 2022–25
       </div>
     );
   return (
