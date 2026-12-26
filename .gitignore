@@ -3,3 +3,5 @@ node_modules/
 out/
 .next/
 *.tsbuildinfo
+next-env.d.ts
+public/maplibre-gl-*.mjs
