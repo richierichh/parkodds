@@ -18,15 +18,37 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import MapView, { colors, band } from "./MapView";
-import { analyze, windowHours, type Road } from "./activity";
+import { analyze, rankConfidence, windowHours, type Road } from "./activity";
 import { label, distance, search } from "./streets";
-const levels = ["Lower", "Moderate", "Higher", "Unknown"];
+const levels = ["Lower", "Moderate", "Higher", "No score"];
+function evidenceLabel(
+  road: ReturnType<typeof analyze>[number],
+  hours: ReturnType<typeof windowHours>,
+  coverage?: Record<number, string>,
+) {
+  if (road.score === null) {
+    if (road.total < 120) return "Too little block history";
+    if (road.weightedMatches < 3) return "Too few tickets in this window";
+    return "Too few comparable blocks";
+  }
+  if (!coverage) return "Checking coverage…";
+  const evidence = rankConfidence(road, hours, coverage[road.id]);
+  if (!evidence) return "Confidence unavailable";
+  const { level, years } = evidence;
+  return (
+    level +
+    " confidence" +
+    (years ? ` · Matches in ${years} ${years === 1 ? "year" : "years"}` : "")
+  );
+}
+
 export default function Home() {
   const [location, locate] = useState<{
     point: [number, number];
     accuracy: number;
   }>();
   const [roads, setRoads] = useState<Road[]>([]);
+  const [coverage, setCoverage] = useState<Record<number, string>>();
   const [spot, setSpot] = useState<Spot>();
   const [visible, toggle] = useState<Record<Kind, boolean>>({
     street: true,
@@ -53,6 +75,10 @@ export default function Home() {
       .split(" ");
     setDate(d);
     setTime(t.slice(0, 5));
+    fetch("/score-years.json")
+      .then((response) => (response.ok ? response.json() : {}))
+      .then(setCoverage)
+      .catch(() => setCoverage({}));
     fetch("/roads.json")
       .then((r) => r.json())
       .then((data: Road[]) => {
@@ -244,7 +270,7 @@ export default function Home() {
           ))}
         </div>
         <div className="legend">
-          <strong>Ticket activity</strong>
+          <strong>{density ? "Ticket density" : "Ticket rank"}</strong>
           {density
             ? "Zoom in for parking pins"
             : levels.map((l, i) => (
@@ -362,7 +388,9 @@ export default function Home() {
                   : levels[b] + " activity"}
               </strong>
               <br />
-              All violations · 2022–25 · Low confidence
+              All violations · 2022–25
+              <br />
+              {evidenceLabel(r, hours, coverage)}
             </div>
           </article>
           <p className="rules">

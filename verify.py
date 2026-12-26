@@ -5,6 +5,20 @@ import gzip
 import json
 
 roads = json.load(open("public/roads.json"))
+coverage = json.load(open("public/score-years.json"))
+assert set(coverage) == {str(r["id"]) for r in roads if r["total"] >= 120}
+for r in roads:
+    if r["total"] < 120:
+        continue
+    masks = coverage[str(r["id"])]
+    assert len(masks) == 168
+    years = 0
+    for hour, digit in enumerate(masks):
+        mask = int(digit, 16)
+        count = r["counts"].get(str(hour), 0)
+        assert bool(mask) == bool(count) and bin(mask).count("1") <= count
+        years |= mask
+    assert years == sum(1 << i for i, (n, _) in enumerate(r["years"]) if n)
 properties = json.load(open("public/properties.json"))
 report = json.load(open("public/coverage.json"))
 entities = {str(r["id"]): r for r in roads}
