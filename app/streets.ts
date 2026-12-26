@@ -31,6 +31,9 @@ export function distance(r: Road, x: number, y: number) {
 const normalize = (s: string) =>
   s
     .toLowerCase()
+    .replace(/&(?:#x20|#32|nbsp);/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/\s*[-‐‑‒–—−]\s*/g, "-")
     .replace(/\./g, "")
     .replace(/\bstreet\b/g, "st")
     .replace(/\bavenue\b/g, "ave")
@@ -39,15 +42,33 @@ const normalize = (s: string) =>
     .replace(/\beast\b/g, "e")
     .trim();
 export function search(roads: Road[], query: string) {
-  const [, num, s] = normalize(query).match(/^(?:(\d+)\s+)?(.*)$/)!;
-  const i = Number(num) % 2 ? 0 : 2;
-  return roads
-    .filter(
-      (r) =>
-        normalize(r.name).startsWith(s) &&
-        (!num ||
-          (r.ranges[i] > 0 && +num >= r.ranges[i] && +num <= r.ranges[i + 1])),
-    )
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 8);
+  const input = normalize(query);
+  if (!input) return [];
+  const [, first, last, street] = input.match(
+    /^(?:(\d+)(?:-(\d+))?\s+)?(.*)$/,
+  )!;
+  const side = Number(first) % 2 ? 0 : 2;
+  const matches: { road: Road; priority: number }[] = [];
+  for (const road of roads) {
+    const name = normalize(road.name);
+    if (!name.includes(street)) continue;
+    let priority = name === street ? 2 : name.startsWith(street) ? 1 : 0;
+    if (last) {
+      // Display labels span both sides, even when their address ranges differ.
+      const numbers = road.ranges.filter(Boolean);
+      const low = Math.min(...numbers),
+        high = Math.max(...numbers);
+      if (+first < low || +last > high || +last < +first) continue;
+      if (+first === low && +last === high && name === street) priority = 3;
+    } else if (first) {
+      const start = road.ranges[side],
+        end = road.ranges[side + 1];
+      if (!start || +first < start || +first > end) continue;
+    }
+    matches.push({ road, priority });
+  }
+  return matches
+    .sort((a, b) => b.priority - a.priority || b.road.total - a.road.total)
+    .slice(0, 8)
+    .map(({ road }) => road);
 }

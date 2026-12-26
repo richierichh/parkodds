@@ -1,4 +1,7 @@
 "use client";
+import { clockLabel, localStart, upcoming } from "./schedule";
+import MeterCity, { CityPicker, type City } from "./MeterCity";
+import Prices from "./Prices";
 import Guide from "./Guide";
 import { parking, kinds, pinLabels, type Kind, type Spot } from "./parking";
 import Frequency, { Capacity } from "./Frequency";
@@ -10,7 +13,7 @@ import {
   ChevronUp,
   ChevronDown,
   X,
-  MapPin,
+
   CalendarDays,
   Clock3,
   Hourglass,
@@ -19,13 +22,15 @@ import {
 } from "lucide-react";
 import MapView, { colors, band } from "./MapView";
 import { analyze, rankConfidence, windowHours, type Road } from "./activity";
-import { label, distance, search } from "./streets";
+import { center, label, distance, search } from "./streets";
 const levels = ["Lower", "Moderate", "Higher", "No score"];
 function evidenceLabel(
   road: ReturnType<typeof analyze>[number],
   hours: ReturnType<typeof windowHours>,
   coverage?: Record<number, string>,
 ) {
+  if (road.estimated)
+    return "Low confidence · Same hours across all days + block history";
   if (road.score === null) {
     if (road.total < 120) return "Too little block history";
     if (road.weightedMatches < 3) return "Too few tickets in this window";
@@ -43,6 +48,13 @@ function evidenceLabel(
 }
 
 export default function Home() {
+  const [city, setCity] = useState<City>("Toronto");
+  const picker = <CityPicker city={city} change={setCity} />;
+  return city === "Toronto" ? <Toronto picker={picker} /> :
+    <MeterCity key={city} city={city} picker={picker} />;
+}
+
+function Toronto({picker}: {picker: React.ReactNode}) {
   const [location, locate] = useState<{
     point: [number, number];
     accuracy: number;
@@ -62,19 +74,47 @@ export default function Home() {
   );
   const [id, select] = useState<number>();
   const [query, type] = useState("");
-  const [choices, offer] = useState<Road[]>([]);
+  const [nearbyChoices, offer] = useState<Road[]>([]);
+  const choices = useMemo(
+    () => (query.trim() ? search(roads, query) : nearbyChoices),
+    [query, roads, nearbyChoices],
+  );
   const [message, say] = useState("Loading Toronto streets…");
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
+  const [now, setNow] = useState(0);
+  const [scheduled, setScheduled] = useState<{ date: string; time: string }>();
+  const days = useMemo(
+    () => (scheduled ? upcoming(now) : null),
+    [now, !!scheduled],
+  );
+  const { date, time } =
+    scheduled ?? (now ? localStart(now) : { date: "", time: "" });
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function tick() {
+      clearTimeout(timer);
+      const instant = Date.now();
+      setNow(instant);
+      setScheduled((value) => {
+        if (!value) return value;
+        const current = localStart(instant);
+        return value.date + value.time <= current.date + current.time
+          ? undefined
+          : value;
+      });
+      timer = setTimeout(tick, 60000 - (instant % 60000));
+    }
+    tick();
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
   const [duration, setDuration] = useState(60);
   const [density, setDensity] = useState(false);
+  const [cheap, setCheap] = useState(false);
   const [expanded, expand] = useState(false);
   useEffect(() => {
-    const [d, t] = new Date()
-      .toLocaleString("sv-SE", { timeZone: "America/Toronto", hour12: false })
-      .split(" ");
-    setDate(d);
-    setTime(t.slice(0, 5));
     fetch("/score-years.json")
       .then((response) => (response.ok ? response.json() : {}))
       .then(setCoverage)
@@ -180,7 +220,7 @@ export default function Home() {
     const observer = new ResizeObserver(update);
     if (element) observer.observe(element);
     return () => observer.disconnect();
-  }, [id, spot, !!r]);
+  }, [id, spot, !!r, cheap]);
   useEffect(() => {
     const panel = document.querySelector("section");
     if (!panel) return;
@@ -208,9 +248,7 @@ export default function Home() {
             P
           </span>
           <span className="brand-name">Park Odds</span>
-          <small>
-            <MapPin size={14} /> Toronto
-          </small>
+          {picker}
         </div>
         <div className="search">
           <Search size={20} aria-hidden="true" />
@@ -218,11 +256,20 @@ export default function Home() {
             aria-label="Toronto address"
             placeholder="Search address or street"
             value={query}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.nativeEvent.isComposing &&
+                query.trim() &&
+                choices.length
+              )
+                choose(choices[0]);
+            }}
             onChange={(e) => {
               const q = e.target.value;
               type(q);
               say("");
-              offer(q.trim() ? search(roads, q) : []);
+              offer([]);
             }}
           />
           {query && (
@@ -288,66 +335,117 @@ export default function Home() {
               ))}
         </div>
       </nav>
-      {spot && !r && (
-        <section key={spot?.name ?? id} aria-label="Parking details">
-          <strong>{spot.name}</strong>
-          <ParkingInfo spot={spot} />
-          <Guide
-            key={JSON.stringify([
-              spot?.kind,
-              spot?.number,
-              undefined,
-              date,
-              time,
-              duration,
-            ])}
-            spot={spot}
-            street={undefined}
-            date={date}
-            time={time}
-            duration={duration}
-          />
-          <Frequency spot={spot} hours={hours} />
-          <p>No nearby street score available.</p>
-        </section>
-      )}
-      {r && (
-        <section key={spot?.name ?? id} aria-label="Parking details">
-          <button
-            className="title"
-            onClick={() => expand(!expanded)}
-            aria-expanded={expanded}
-          >
-            <strong>
-              {spot?.name ?? label(r)}
-              {location && (
-                <small> GPS ±{Math.ceil(location.accuracy)} m</small>
-              )}
-            </strong>
-            {expanded ? <ChevronDown /> : <ChevronUp />}
-          </button>
-          {spot && <ParkingInfo spot={spot} />}
-          <div className="fields">
-            <label>
-              <span>
-                <CalendarDays size={14} /> Toronto date
-              </span>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => e.target.value && setDate(e.target.value)}
-              />
-            </label>
-            <label>
-              <span>
-                <Clock3 size={14} /> Start
-              </span>
-              <input
-                type="time"
-                value={time}
-                onChange={(e) => e.target.value && setTime(e.target.value)}
-              />
-            </label>
+      {(spot || r) && (
+        <section
+          key={JSON.stringify([cheap, spot?.number, id])}
+          aria-label="Parking details"
+        >
+          <div className="modes" role="group" aria-label="Parking mode">
+            <button
+              aria-pressed={!cheap}
+              onClick={() => {
+                setCheap(false);
+                expand(false);
+              }}
+            >
+              Gamble
+            </button>
+            <button
+              aria-pressed={cheap}
+              onClick={() => {
+                setCheap(true);
+                expand(false);
+              }}
+            >
+              Cheapest
+            </button>
+          </div>
+          {cheap || !r ? (
+            <strong>{spot?.name ?? label(r!)}</strong>
+          ) : (
+            <button
+              className="title"
+              onClick={() => expand(!expanded)}
+              aria-expanded={expanded}
+            >
+              <strong>
+                {spot?.name ?? label(r)}
+                {location && (
+                  <small> GPS ±{Math.ceil(location.accuracy)} m</small>
+                )}
+              </strong>
+              {expanded ? <ChevronDown /> : <ChevronUp />}
+            </button>
+          )}
+          {!cheap && spot && <ParkingInfo spot={spot} />}
+          <div className="schedule">
+            <button
+              aria-pressed={!scheduled}
+              onClick={() => setScheduled(undefined)}
+            >
+              <Clock3 size={15} /> Now · {clockLabel(localStart(now).time)}
+            </button>
+            <button
+              aria-pressed={!!scheduled}
+              onClick={() => {
+                if (!scheduled)
+                  setScheduled(
+                    localStart((Math.floor(now / 900000) + 1) * 900000),
+                  );
+              }}
+            >
+              <CalendarDays size={15} /> Schedule for later
+            </button>
+          </div>
+          <div className={scheduled ? "fields" : "fields immediate"}>
+            {scheduled && days && (
+              <>
+                <label>
+                  <span>
+                    <CalendarDays size={14} /> Date
+                  </span>
+                  <select
+                    value={date}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      const options = days.get(next)!;
+                      setScheduled({
+                        date: next,
+                        time: options.includes(time) ? time : options[0],
+                      });
+                    }}
+                  >
+                    {Array.from(days.keys(), (day) => (
+                      <option key={day} value={day}>
+                        {new Date(day + "T12:00Z").toLocaleDateString("en-US", {
+                          weekday: "short",
+                          month: "short",
+                          day: "numeric",
+                          timeZone: "UTC",
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>
+                    <Clock3 size={14} /> Start
+                  </span>
+                  <select
+                    value={time}
+                    onChange={(e) =>
+                      setScheduled({ date, time: e.target.value })
+                    }
+                  >
+                    {days.get(date)?.map((t) => (
+                      <option key={t} value={t}>
+                        {clockLabel(t)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
             <label>
               <span>
                 <Hourglass size={14} /> Stay
@@ -364,57 +462,83 @@ export default function Home() {
               </select>
             </label>
           </div>
-          <Guide
-            key={JSON.stringify([
-              spot?.kind,
-              spot?.number,
-              r.id,
-              date,
-              time,
-              duration,
-            ])}
-            spot={spot}
-            street={r.id}
-            date={date}
-            time={time}
-            duration={duration}
-          />
-          <Frequency road={r} spot={spot} hours={hours} />
-          {spot && spot.kind !== "street" && (
-            <div className="nearby">Nearby street score only · {label(r)}</div>
+          {cheap ? (
+            <Prices
+              key={JSON.stringify([scheduled, duration, location?.point])}
+              spots={spots}
+              origin={location?.point ?? spot?.point ?? center(r!)}
+              date={date}
+              time={time}
+              minutes={duration}
+            />
+          ) : (
+            <>
+              {!r ? (
+                <p>No nearby street score available.</p>
+              ) : (
+                <>
+                  {spot && spot.kind !== "street" && (
+                    <div className="nearby">
+                      Nearby street score only · {label(r)}
+                    </div>
+                  )}
+                  <article className={"score level-" + b}>
+                    <b>
+                      {r.score ?? "—"}
+                      <small>/100</small>
+                    </b>
+                    <div>
+                      <strong>
+                        {r.score === null
+                          ? "Insufficient data"
+                          : levels[b] + " activity"}
+                      </strong>
+                      <br />
+                      {r.estimated ? "Estimated rank" : "All violations"} ·
+                      2022–25
+                      <br />
+                      {evidenceLabel(r, hours, coverage)}
+                    </div>
+                  </article>
+                  <p className="rules">
+                    <span>Historical rank only. Follow posted signs.</span>{" "}
+                    <a href="https://www.toronto.ca/services-payments/streets-parking-transportation/parking/">
+                      City rules <ArrowUpRight size={14} />
+                    </a>
+                  </p>
+                </>
+              )}
+              <Guide
+                key={JSON.stringify([
+                  spot?.kind,
+                  spot?.number,
+                  r?.id,
+                  date,
+                  time,
+                  duration,
+                ])}
+                spot={spot}
+                street={r?.id}
+                date={date}
+                time={time}
+                duration={duration}
+              />
+              <Frequency road={r} spot={spot} hours={hours} />
+              {r && (
+                <>
+                  {expanded && <Insights road={r} />}
+                  <button
+                    className="trends"
+                    aria-expanded={expanded}
+                    onClick={() => expand(!expanded)}
+                  >
+                    <ChartNoAxesColumn size={17} />
+                    {expanded ? "Hide ticket trends" : "View ticket trends"}
+                  </button>
+                </>
+              )}
+            </>
           )}
-          <article className={"score level-" + b}>
-            <b>
-              {r.score ?? "—"}
-              <small>/100</small>
-            </b>
-            <div>
-              <strong>
-                {r.score === null
-                  ? "Insufficient data"
-                  : levels[b] + " activity"}
-              </strong>
-              <br />
-              All violations · 2022–25
-              <br />
-              {evidenceLabel(r, hours, coverage)}
-            </div>
-          </article>
-          <p className="rules">
-            <span>Historical rank only. Follow posted signs.</span>{" "}
-            <a href="https://www.toronto.ca/services-payments/streets-parking-transportation/parking/">
-              City rules <ArrowUpRight size={14} />
-            </a>
-          </p>
-          {expanded && <Insights road={r} />}
-          <button
-            className="trends"
-            aria-expanded={expanded}
-            onClick={() => expand(!expanded)}
-          >
-            <ChartNoAxesColumn size={17} />
-            {expanded ? "Hide ticket trends" : "View ticket trends"}
-          </button>
         </section>
       )}
     </main>

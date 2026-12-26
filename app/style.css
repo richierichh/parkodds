@@ -112,8 +112,6 @@ header {
 .legend span,
 .title,
 .fields label span,
-.fees,
-.fees span,
 .recommendation strong,
 article,
 .rules,
@@ -482,11 +480,9 @@ label {
   font-weight: 550;
   color: var(--muted);
 }
-.fields label span,
-.fees span {
+.fields label span {
   gap: 5px;
 }
-.fields input,
 select {
   display: block;
   width: 100%;
@@ -500,22 +496,31 @@ select {
   padding: 5px;
   margin-top: 6px;
 }
-.fields input::-webkit-calendar-picker-indicator {
-  opacity: 0.65;
-  margin-left: 0;
-}
-.fees {
+.schedule {
+  display: flex;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 13px;
-  min-height: 54px;
+  gap: 4px;
+  margin-top: 8px;
 }
-.fees select {
-  width: auto;
-  max-width: 50%;
-  margin: 0;
-  min-height: 39px;
-  background: white;
+.schedule button {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0 8px;
+  gap: 5px;
+  min-height: 38px;
+}
+.schedule button[aria-pressed="true"] {
+  color: var(--blue);
+  background: #e3efff;
+}
+.fields.immediate { grid-template-columns: 1fr; }
+.immediate label { display:flex; align-items:center; justify-content:space-between; }
+.immediate select { width: 48%; margin: 0; }
+.fields { margin-bottom: 12px; }
+@media(max-width:355px) {
+  .schedule button { font-size:12px; padding:0 4px; }
+  .schedule svg { display:none; }
 }
 .guide {
   --accent: #235fae;
@@ -840,15 +845,11 @@ footer p {
     margin: 6px 0 0;
     gap: 5px;
   }
-  .fields input,
   select {
     padding: 3px;
     font-size: 12px;
     min-height: 42px;
     margin-top: 4px;
-  }
-  .fees {
-    min-height: 51px;
   }
   .recommendation {
     padding: 11px 12px;
@@ -907,4 +908,182 @@ footer p {
   .parking .pin {
     transition: none;
   }
+}
+
+/* Floating glass surfaces. Keep the map visible through the edges and
+   diffuse marker detail behind text. */
+header,
+section,
+aside,
+.parking-key button,
+.legend,
+.pitch,
+#map :is(.maplibregl-ctrl-group, .mapboxgl-ctrl-group) {
+  --frost: 0.58;
+  background: linear-gradient(145deg, #ffffff85, #edf6ff20 48%, #fff6),
+    rgb(245 249 255 / var(--frost));
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 1px 0 1px #ffffffb3,
+    inset -1px -1px 1px #ffffff94,
+    inset 0 -3px 7px #8aa6c526,
+    0 0 0 0.5px #314c6726,
+    0 5px 14px #1e395319,
+    0 14px 36px #19365614;
+}
+section,
+aside {
+  --frost: 0.72;
+  --muted: #40566d;
+  --line: #55769930;
+  border-radius: 26px;
+}
+header {
+  border-radius: 28px;
+}
+.legend,
+.pitch,
+#map :is(.maplibregl-ctrl-group, .mapboxgl-ctrl-group),
+.search,
+.search button:last-child {
+  border-radius: 999px;
+}
+.legend {
+  color: #344e67;
+}
+select,
+.search:not(:focus-within) {
+  background: #ffffff80;
+  border-color: transparent;
+  box-shadow: inset 0 1px 3px #27465f1a, 0 1px 1px #ffffffc9;
+}
+select {
+  border-radius: 14px;
+}
+.recommendation {
+  border-radius: 19px;
+  background: color-mix(in srgb, var(--tint) 78%, transparent);
+  box-shadow: inset 0 1px 1px #ffffffcf, 0 1px 3px #25456012;
+}
+.parking-key button[aria-pressed="false"] {
+  background: #d5dfeaaf;
+  color: #40556a;
+}
+@media (max-width: 760px) {
+  section {
+    border-radius: 28px 28px 0 0;
+  }
+  .search:not(:focus-within) {
+    background: transparent;
+    box-shadow: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .parking-key button,
+  .pitch,
+  .search button:last-child {
+    transition: transform 180ms ease, background-color 180ms ease;
+  }
+  :is(.parking-key, .search) button:active,
+  .pitch:active {
+    transform: scale(0.94);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root :is(header, section, aside, .parking-key button, .legend, .pitch),
+  #map :is(.maplibregl-ctrl-group, .mapboxgl-ctrl-group) {
+    --frost: 1;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root :is(header, section, aside, .parking-key button, .legend, .pitch),
+  #map :is(.maplibregl-ctrl-group, .mapboxgl-ctrl-group) {
+    --frost: 1;
+  }
+}
+
+.modes {
+  display: flex;
+  background: #dfeaf4;
+  border-radius: 14px;
+  padding: 4px;
+  margin-bottom: 12px;
+}
+.modes button {
+  flex: 1;
+  font-weight: 650;
+  min-height: 38px;
+}
+.modes button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.modes button:last-child[aria-pressed="true"] {
+  background: #086957;
+}
+.prices label, .price-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.prices label, .price-row a { font-weight: 600; }
+.prices p, .price-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 4px 0 10px;
+}
+.price-row small { margin-bottom: 0; }
+.prices input, .prices select {
+  width: 84px;
+  flex-shrink: 0;
+  background: white;
+  border: 1px solid #b9cada;
+  padding: 8px;
+  border-radius: 9px;
+  font-size: 16px;
+}
+.prices strong {
+  display: block;
+  padding: 10px;
+  color: #086957;
+  background: #e1f6ef;
+  border-radius: 10px;
+}
+
+@media (max-width: 760px) {
+  section:has(.score):not(:has(.title[aria-expanded="true"], details[open])) {
+    max-height: min(calc(100dvh - 163px), max(360px, 48dvh));
+  }
+}
+
+.brand .city {
+  width: auto;
+  margin: 0 0 0 auto;
+  min-height: 36px;
+  padding: 4px 8px;
+  color: var(--blue);
+}
+.us .fields { grid-template-columns: 1fr 1.5fr; }
+.us section p { margin: 8px 0; color: var(--muted); font-size: 13px; }
+.us section details { font-size: 13px; }
+.meter-key, .meter-key span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 12px;
+}
+.meter-key { margin-top: 12px; }
+.meter-key i { width: 10px; height: 10px; border-radius: 50%; }
+@media (max-width: 760px) {
+  .brand .city { width: 92px; font-size: 12px; padding: 2px; }
+  .us #map .maplibregl-ctrl-bottom-right { bottom: 49dvh; }
 }
