@@ -45,6 +45,18 @@ export function expectedCount(
     0,
   );
 }
+// Pool the same clock hours across seven days. Add one day at the
+// block's overall hourly average so an empty window is not a zero-risk claim.
+function pooledActivity(road: Road, hours: [number, number][]) {
+  let value = 0;
+  for (const [hour, weight] of hours) {
+    let count = road.total / 168;
+    for (let i = hour % 24; i < 168; i += 24) count += road.counts[i] || 0;
+    value += count * weight;
+  }
+  return value;
+}
+
 export function analyze(roads: Road[], hours: [number, number][]) {
   const reference: number[] = [];
   const results = roads.map((r) => {
@@ -56,18 +68,30 @@ export function analyze(roads: Road[], hours: [number, number][]) {
       ticketMinutes += count * Math.round(weight * 60);
     }
     const weightedMatches = ticketMinutes / 60;
-    // Use exactly the same sample for ranking and display.
+    // Keep estimates out of the weekday reference distribution.
     const value =
       r.total >= 120 && weightedMatches >= 3
         ? expectedCount(r.counts, hours)
         : null;
     if (value !== null) reference.push(value);
-    return { ...r, matches, weightedMatches, score: value };
+    return { ...r, matches, weightedMatches, score: value, estimated: false };
   });
   reference.sort((a, b) => a - b);
-  for (const r of results) {
-    if (r.score !== null)
-      r.score = reference.length >= 100 ? rank(reference, r.score) : null;
+  const pooled = hours.length
+    ? results.map((r) => (r.total >= 120 ? pooledActivity(r, hours) : null))
+    : [];
+  const broader = pooled
+    .filter((value) => value !== null)
+    .sort((a, b) => a - b);
+  for (const [index, r] of results.entries()) {
+    if (r.total < 120) continue;
+    const fallback = pooled[index];
+    if (r.score !== null && reference.length >= 100) {
+      r.score = rank(reference, r.score);
+    } else {
+      r.estimated = broader.length >= 100;
+      r.score = r.estimated ? rank(broader, fallback) : null;
+    }
   }
   return results;
 }
@@ -75,11 +99,16 @@ export function analyze(roads: Road[], hours: [number, number][]) {
 // Evidence for the historical rank only. Each hex digit stores one bit per
 // year with tickets in that weekday hour, from 2022 (bit 0) to 2025 (bit 3).
 export function rankConfidence(
-  road: { score: number | null; weightedMatches: number },
+  road: { score: number | null; weightedMatches: number; estimated?: boolean },
   hours: [number, number][],
   coverage?: string,
 ) {
-  if (road.score === null || !coverage || !/^[0-9a-f]{168}$/.test(coverage))
+  if (
+    road.estimated ||
+    road.score === null ||
+    !coverage ||
+    !/^[0-9a-f]{168}$/.test(coverage)
+  )
     return null;
   let mask = 0;
   for (const [hour, weight] of hours) {

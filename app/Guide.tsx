@@ -1,13 +1,7 @@
-import { CreditCard, Info, LockKeyhole } from "lucide-react";
+import { Info, LockKeyhole } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Spot } from "./parking";
-import {
-  advice,
-  isGatedGarage,
-  stayTier,
-  type Fees,
-  type PaymentModel,
-} from "./payment";
+import { advice, isGatedGarage, stayTier, type PaymentModel } from "./payment";
 
 let pending: Promise<PaymentModel> | undefined;
 function loadModel() {
@@ -41,7 +35,6 @@ export default function Guide({
   const facility = !!spot && spot.kind !== "street";
   const gated = isGatedGarage(spot);
   const [model, setModel] = useState<PaymentModel | null>();
-  const [fees, setFees] = useState<Fees>("unknown");
   useEffect(() => {
     if (facility) return;
     let active = true;
@@ -64,21 +57,6 @@ export default function Guide({
   const year = Math.min(2025, Number(date.slice(0, 4)) - 1);
   return (
     <div className={"guide level-" + tier} aria-live="polite">
-      {!gated && (
-        <label className="fees">
-          <span>
-            <CreditCard size={16} /> Posted fee for this stay
-          </span>
-          <select
-            value={fees}
-            onChange={(e) => setFees(e.target.value as Fees)}
-          >
-            <option value="unknown">Not checked</option>
-            <option value="paid">Fee applies</option>
-            <option value="free">Free or covered</option>
-          </select>
-        </label>
-      )}
       <div className="recommendation">
         <strong>
           {gated ? (
@@ -86,7 +64,7 @@ export default function Guide({
           ) : (
             <Info size={17} aria-hidden="true" />
           )}
-          {advice(tier, fees, gated)}
+          {advice(tier, gated)}
         </strong>
         {gated ? (
           <>

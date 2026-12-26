@@ -84,11 +84,8 @@ export function isGatedGarage(spot?: {
   );
 }
 
-export type Fees = "unknown" | "paid" | "free";
-export function advice(tier: number, fees: Fees, gated: boolean) {
+export function advice(tier: number, gated: boolean) {
   if (gated) return "Gated garage · Payment required";
-  if (fees === "paid") return "Pay the posted rate";
-  if (fees === "free") return "No payment needed for this stay";
   if (tier === 0) return "Skip payment only if this stay is free";
   if (tier === 1) return "Check the meter and pay if required";
   if (tier === 2) return "Pay the posted rate unless exempt";
