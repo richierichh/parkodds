@@ -156,3 +156,19 @@ assert.equal(upcoming(late).get("2026-12-26")[0], "00:00");
 assert.equal(clockLabel("00:00"), "12:00 AM");
 assert.equal(clockLabel("12:15"), "12:15 PM");
 assert.equal(upcoming(Date.parse("2026-03-08T06:59Z")).get("2026-03-08")[0],"03:00");
+
+for (const [city,west,south,east,north] of [
+  ["ny",-74.3,40.48,-73.68,40.93],
+  ["sf",-122.53,37.70,-122.35,37.82],
+]) {
+  const {meters,profiles}=JSON.parse((await import("node:fs")).readFileSync("public/"+city+".json","utf8"));
+  assert.ok(meters.length>10000);
+  for (const [x,y,address,,code,,street] of meters) {
+    assert.ok(x>=west && x<=east && y>=south && y<=north);
+    assert.ok(address && code && Object.hasOwn(profiles,street));
+  }
+  assert.ok(Object.values(profiles).filter(p=>Object.keys(p).length).length>300);
+  for (const profile of Object.values(profiles))
+    for (const [hour,count] of Object.entries(profile))
+      assert.ok(+hour>=0 && +hour<168 && Number.isInteger(count) && count>0);
+}
