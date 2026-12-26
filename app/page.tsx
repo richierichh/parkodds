@@ -4,19 +4,16 @@ import { parking, kinds, type Kind, type Spot } from "./parking";
 import Frequency, { Capacity } from "./Frequency";
 import Insights from "./Insights";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  LocateFixed,
-  Search,
-  ChevronUp,
-  ChevronDown,
-  ParkingSquare,
-  X,
-} from "lucide-react";
+import { LocateFixed, Search, ChevronUp, ChevronDown, X } from "lucide-react";
 import MapView, { colors, band } from "./MapView";
 import { analyze, windowHours, type Road } from "./activity";
 import { label, distance, search } from "./streets";
 const levels = ["Lower", "Moderate", "Higher", "Unknown"];
 export default function Home() {
+  const [location, locate] = useState<{
+    point: [number, number];
+    accuracy: number;
+  }>();
   const [roads, setRoads] = useState<Road[]>([]);
   const [spot, setSpot] = useState<Spot>();
   const [visible, toggle] = useState<Record<Kind, boolean>>({
@@ -66,6 +63,7 @@ export default function Home() {
   const r = results.find((x) => x.id === id);
   const selected = roads.find((x) => x.id === id);
   function choose(road: Road) {
+    locate(undefined);
     setSpot(undefined);
     select(road.id);
     type("");
@@ -74,6 +72,7 @@ export default function Home() {
     expand(false);
   }
   function pick(x: number, y: number, accuracy = 0) {
+    locate(undefined);
     type("");
     offer([]);
     expand(false);
@@ -82,22 +81,17 @@ export default function Home() {
       .map((road) => ({ road, d: distance(road, x, y) }))
       .filter((a) => a.d <= Math.max(22, Math.min(accuracy, 70)))
       .sort((a, b) => a.d - b.d);
-    if (nearby.length === 1) choose(nearby[0].road);
-    else {
-      select(undefined);
-      offer(nearby.map((x) => x.road));
-    }
+    if (nearby.length === 1) return choose(nearby[0].road);
+    select(undefined);
+    offer(nearby.map((x) => x.road));
     say(
       (accuracy ? "GPS ±" + Math.ceil(accuracy) + " m · " : "") +
-        (nearby.length > 1
-          ? "Choose your street"
-          : nearby.length
-            ? ""
-            : "No supported street nearby. Try search."),
+        (nearby.length ? "Choose your street" : "No supported street nearby. Try search."),
     );
   }
   const openSpot = useCallback(
     (s: Spot) => {
+      locate(undefined);
       setSpot(s);
       type("");
       offer([]);
@@ -122,15 +116,31 @@ export default function Home() {
     if (!navigator.geolocation) return say("GPS unavailable. Try search.");
     say("Finding your location…");
     navigator.geolocation.getCurrentPosition(
-      ({ coords: c }) => pick(c.longitude, c.latitude, c.accuracy),
+      ({ coords: c }) => {
+        pick(c.longitude, c.latitude, c.accuracy);
+        locate({ point: [c.longitude, c.latitude], accuracy: c.accuracy });
+      },
       () => say("Location unavailable. Search or tap a street."),
       { timeout: 10000, enableHighAccuracy: true },
     );
   }
+  useEffect(() => {
+    const element = document.querySelector("section");
+    const update = () =>
+      document.documentElement.style.setProperty(
+        "--sheet",
+        (element?.clientHeight ?? 0) + "px",
+      );
+    update();
+    const observer = new ResizeObserver(update);
+    if (element) observer.observe(element);
+    return () => observer.disconnect();
+  }, [id, spot, !!r]);
   const b = band(r?.score ?? null);
   return (
     <main>
       <MapView
+        location={location}
         spots={spots}
         spot={spot}
         openSpot={openSpot}
@@ -141,7 +151,9 @@ export default function Home() {
       />
       <header>
         <div className="brand">
-          <ParkingSquare size={32} />
+          <span aria-hidden="true" className="wordmark">
+            P
+          </span>
           Park Odds <small>TORONTO</small>
         </div>
         <div className="search">
@@ -168,7 +180,12 @@ export default function Home() {
               <X />
             </button>
           )}
-          <button disabled={!roads.length} aria-label="Find my location" onClick={gps}>
+          <button
+            aria-pressed={!!location}
+            disabled={!roads.length}
+            aria-label="Find my location"
+            onClick={gps}
+          >
             <LocateFixed />
           </button>
         </div>
@@ -196,7 +213,7 @@ export default function Home() {
               }}
             >
               <span aria-hidden="true" className={"badge " + k}>
-                P
+                {k === "garage" ? "PG" : k === "surface" ? "PL" : "P"}
               </span>
               {kinds[k]}
             </button>
@@ -227,7 +244,12 @@ export default function Home() {
             onClick={() => expand(!expanded)}
             aria-expanded={expanded}
           >
-            <strong>{spot?.name ?? label(r)}</strong>
+            <strong>
+              {spot?.name ?? label(r)}
+              {location && (
+                <small> GPS ±{Math.ceil(location.accuracy)} m</small>
+              )}
+            </strong>
             {expanded ? <ChevronDown /> : <ChevronUp />}
           </button>
           {spot && <ParkingInfo spot={spot} />}
@@ -237,7 +259,7 @@ export default function Home() {
             <div className="nearby">Nearby street score only · {label(r)}</div>
           )}
           <article>
-            <b style={{ color: r.score === null ? "#687287" : colors[b] }}>
+            <b>
               {r.score ?? "—"}
               <small>/100</small>
             </b>

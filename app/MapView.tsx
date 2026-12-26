@@ -12,11 +12,12 @@ import { admit, monitor } from "./admission";
 import { center } from "./streets";
 import type { Road } from "./activity";
 
-export const colors = ["#54e1b0", "#ffbf56", "#ff7169", "#54617a"];
+export const colors = ["#888", "#bbb", "#fff", "#414141"];
 export const band = (n: number | null) =>
   n === null ? 3 : n < 34 ? 0 : n < 67 ? 1 : 2;
 
 export default function MapView({
+  location,
   spots,
   spot,
   openSpot,
@@ -25,6 +26,7 @@ export default function MapView({
   pick,
   onDensity,
 }: {
+  location?: { point: [number, number]; accuracy: number };
   spots: Spot[];
   spot?: Spot;
   openSpot: (s: Spot) => void;
@@ -119,7 +121,7 @@ export default function MapView({
                 {
                   id: "base",
                   type: "background",
-                  paint: { "background-color": "#101a2c" },
+                  paint: { "background-color": "#131313" },
                 },
               ],
             },
@@ -211,7 +213,11 @@ export default function MapView({
             type: "line",
             source: "streets",
             filter: ["==", "key", -1],
-            paint: { "line-color": "white", "line-width": 3 },
+            paint: {
+              "line-color": "white",
+              "line-width": 1.5,
+              "line-dasharray": [3, 4],
+            },
           });
           if (!lease)
             m.addLayer({
@@ -227,8 +233,8 @@ export default function MapView({
                 "text-offset": [0, -1],
               },
               paint: {
-                "text-color": "#e2ebfa",
-                "text-halo-color": "#101a2c",
+                "text-color": "#e4e4e4",
+                "text-halo-color": "#131313",
                 "text-halo-width": 2,
               },
             });
@@ -277,7 +283,10 @@ export default function MapView({
         el.className = "parking " + s.kind + (s === spot ? " active" : "");
         el.title = kinds[s.kind] + " · " + s.name;
         el.setAttribute("aria-label", el.title);
-        el.innerHTML = "<span>P</span>";
+        el.innerHTML =
+          "<span>" +
+          (s.kind === "garage" ? "PG" : s.kind === "surface" ? "PL" : "P") +
+          "</span>";
         el.onclick = (e) => {
           e.stopPropagation();
           openSpot(s);
@@ -296,6 +305,46 @@ export default function MapView({
   }, [map, spots, spot, openSpot]);
   useEffect(() => {
     if (!map) return;
+    if (location) {
+      map.setFilter("focus", ["==", "key", selected?.id ?? -1]);
+      const dot = document.createElement("div");
+      dot.className = "gps";
+      dot.innerHTML = "<div></div>";
+      const position = new marker.current({ element: dot })
+        .setLngLat(location.point)
+        .addTo(map);
+      const radius = () => {
+        const metresPerPixel =
+          (78271.52 * Math.cos((location.point[1] * Math.PI) / 180)) /
+          Math.pow(2, map.getZoom());
+        dot.style.setProperty(
+          "--size",
+          Math.min(2000, (2 * location.accuracy) / metresPerPixel) + "px",
+        );
+      };
+      radius();
+      map.on("zoom", radius);
+      const mobile = innerWidth <= 760;
+      const bottom =
+        document.querySelector("section")?.getBoundingClientRect().top ??
+        innerHeight;
+      const offset: [number, number] = mobile
+        ? [0, (180 + bottom - innerHeight) / 2]
+        : [190, 0];
+      const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      map.stop().flyTo({
+        center: location.point,
+        zoom: location.accuracy < 50 ? 17.5 : 16,
+        offset,
+        duration: motion ? 1650 : 0,
+        curve: 1.55,
+        easing: (t) => t * t * (3 - 2 * t),
+      });
+      return () => {
+        map.off("zoom", radius);
+        position.remove();
+      };
+    }
     if (!selected && !spot) {
       map.setFilter("focus", ["==", "key", -1]);
       return;
@@ -305,17 +354,27 @@ export default function MapView({
     map.easeTo({
       center: point,
       zoom: spot ? Math.max(map.getZoom(), 16) : 16,
-      offset: innerWidth > 760 ? [190, 0] : [0, -65],
+      offset:
+        innerWidth > 760
+          ? [190, 0]
+          : [
+              0,
+              (180 +
+                (document.querySelector("section")?.getBoundingClientRect()
+                  .top ?? innerHeight) -
+                innerHeight) /
+                2,
+            ],
       duration: 400,
     });
     if (spot) return;
-    const pin = new marker.current({ color: "#fff" })
-      .setLngLat(point)
-      .addTo(map);
+    const element = document.createElement("div");
+    element.className = "crosshair";
+    const pin = new marker.current({ element }).setLngLat(point).addTo(map);
     return () => {
       pin.remove();
     };
-  }, [map, selected, spot]);
+  }, [map, selected, spot, location]);
   return (
     <>
       <div id="map" ref={host}>
