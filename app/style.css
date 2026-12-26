@@ -1063,3 +1063,27 @@ select {
     max-height: min(calc(100dvh - 163px), max(360px, 48dvh));
   }
 }
+
+.brand .city {
+  width: auto;
+  margin: 0 0 0 auto;
+  min-height: 36px;
+  padding: 4px 8px;
+  color: var(--blue);
+}
+.us .fields { grid-template-columns: 1fr 1.5fr; }
+.us section p { margin: 8px 0; color: var(--muted); font-size: 13px; }
+.us section details { font-size: 13px; }
+.meter-key, .meter-key span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 12px;
+}
+.meter-key { margin-top: 12px; }
+.meter-key i { width: 10px; height: 10px; border-radius: 50%; }
+@media (max-width: 760px) {
+  .brand .city { width: 92px; font-size: 12px; padding: 2px; }
+  .us #map .maplibregl-ctrl-bottom-right { bottom: 49dvh; }
+}
