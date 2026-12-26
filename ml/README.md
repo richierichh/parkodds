@@ -18,3 +18,13 @@ The committed context snapshot is reproducible via `python ml/context.py` from [
 Each forecast uses only ticket history before its Monday, with at least 30 earlier tickets. Data revisions, reporting delays, a fixed street network and changes to facilities can bias retrospective evaluation. Weeks spanning calendar years are excluded. Train 2022–23, choose Poisson features and early stopping by 2024 MAE, evaluate frozen models on 2025. Models and input matrices are local under raw/. See results.json for scores by location type. Both full models reached the 400-round ceiling.
 
 Median LightGBM lowered 2025 MAE by 14% versus the trailing four weeks, but had higher RMSE and frequently predicts zero. Poisson LightGBM performed best on RMSE and Poisson deviance. Use the median for typical weekly count and Poisson for expected count. Neither estimates personal ticket probability. Garage results cover very few locations. The app still displays historical ranks. Do not tune against these holdout numbers.
+
+## Nonpayment activity by stay
+
+Run `python ingest.py` from the repository root to generate raw/nonpayment.csv.gz, then `python ml/payment.py` in the environment above. The browser evaluates the exported numeric LightGBM trees locally. No model service or geolocation request is involved.
+
+The target is at least one matched fee or meter-activation ticket anywhere on the block between arrival (inclusive) and departure (exclusive). Each eligible street-day gets one uniformly sampled start minute and a duration from the six UI options. Prior-year blocks need 30 matching tickets. Samples crossing a calendar year are dropped, other overnight stays count both days. The model uses Toronto calendar month, weekday, start hour, duration and prior-year annual, monthly and overlapping hour counts. It uses wall-clock minutes, without DST adjustment.
+
+Train on 2023 with 2022 features. Select rounds and tier thresholds on 2024. Test once on 2025 with 2024 features. See payment-results.json. Brier scores measure error on the binary block event. The reference uses training prevalence. The bottom and top quartiles of validation estimates define low and high activity, respectively. These are relative labels, not personalized probabilities or fee rules. Uniform sampling includes times when fees may not apply. This model has no exposure data, transaction history, occupancy denominator, or matched paid versus unpaid outcomes.
+
+For 2026 and later the UI uses the 2025 profile. Refresh with more recent observations before relying on it for new enforcement patterns. Facilities remain unscored because generic municipal property tickets cannot reliably identify nonpayment.

@@ -682,3 +682,22 @@ p a {
     left: 425px;
   }
 }
+.fees {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #333;
+  gap: 6px;
+}
+.fees select {
+  width: auto;
+  min-height: 38px;
+  max-width: 52%;
+}
+.guide strong {
+  display: block;
+  margin-top: 10px;
+}
+.tiers [aria-current="true"]::before {
+  content: "✓ ";
+}
