@@ -44,6 +44,9 @@ const reserve = "/api/map-admission",
   status = "/api/map-status",
   admin = "/admin/usage";
 const browser = crypto.randomUUID();
+assert(q.apply("/admin/stop", {}, now).revoke);
+assert(!q.apply(admin, { ...usage, covered: 1, actual: 1 }, now).allowed);
+assert(q.apply("/admin/read", {}, now).stopped);
 assert.equal(q.apply(reserve, { browser }, now).allowed, false);
 assert(q.apply(admin, usage, now).allowed);
 const permit = q.apply(reserve, { browser }, now);
@@ -93,6 +96,9 @@ assert(
 );
 assert(q.apply("/admin/stop", {}, usage.end).revoke);
 assert(!q.apply(reserve, { browser }, usage.end).allowed);
+assert(!q.apply(admin, {
+  ...usage, start: usage.end, end: usage.end + day, measured: usage.end,
+}, usage.end).allowed);
 for (const path of [reserve, "/admin/usage"]) {
   assert.equal(
     (
