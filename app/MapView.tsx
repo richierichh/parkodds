@@ -67,6 +67,7 @@ export default function MapView({
       tilt(false);
       disable(true);
     };
+    const preview = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
     async function mount() {
       const lease = fallback
         ? undefined
@@ -101,7 +102,6 @@ export default function MapView({
             new sdk.NavigationControl({ showCompass: false }),
             "top-right",
           );
-          view.on("pitchend", () => tilt(view.getPitch() > 1));
           marker.current = sdk.Marker as unknown as typeof Marker;
           // Restrict shared operations below to the common MapLibre/Mapbox API.
           m = view as unknown as Map;
@@ -113,6 +113,7 @@ export default function MapView({
             container: host.current!,
             center: [-79.391, 43.649],
             zoom: 15,
+            pitch: preview ? 48 : 0,
             minZoom: 10,
             maxZoom: 18,
             style: {
@@ -133,12 +134,39 @@ export default function MapView({
           );
         }
         const current = m;
+        current.on("pitchend", () => {
+          const pitched = current.getPitch() > 1;
+          tilt(pitched);
+          if (!lease && preview && current.getLayer("buildings")) {
+            current.setLayoutProperty("buildings", "visibility", pitched ? "visible" : "none");
+          }
+        });
         current.on("click", (e) => handler.current(e.lngLat.lng, e.lngLat.lat));
         current.on("load", () => {
           if (released) return;
           const m = current;
           clearTimeout(timeout);
-          setImmersive(!!lease);
+          setImmersive(!!lease || preview);
+          if (!lease && preview) {
+            m.addSource("openmaptiles", {
+              type: "vector",
+              url: "https://tiles.openfreemap.org/planet",
+              attribution: '<a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+            });
+            m.addLayer({
+              id: "buildings",
+              source: "openmaptiles",
+              "source-layer": "building",
+              type: "fill-extrusion",
+              minzoom: 14,
+              paint: {
+                "fill-extrusion-color": "#596675",
+                "fill-extrusion-opacity": 0.68,
+                "fill-extrusion-height": ["coalesce", ["get", "render_height"], 5],
+                "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+              },
+            });
+          }
           tilt(m.getPitch() > 1);
           m.addSource("streets", {
             type: "geojson",

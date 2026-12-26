@@ -31,15 +31,16 @@ assert.deepEqual(
   [ranked[0].score, ranked[49].score, ranked[99].score],
   [1, 50, 100],
 );
-assert.equal(ranked[100].score, null);
-assert.equal(analyze([...graded.slice(1), ...sparse], [[0, 1]])[0].score, null);
+assert.equal(ranked[100].estimated, true);
+assert.equal(ranked[0].estimated, false);
+assert.equal(analyze([...graded.slice(1), ...sparse], [[0, 1]])[0].estimated, true);
 const halfHour = analyze(
   [...graded, ...sample.map(() => ({ total: 120, counts: { 0: 6 } }))],
   [[0, 0.5]],
 );
 assert.equal(halfHour[0].matches, 3);
 assert.equal(halfHour[0].weightedMatches, 1.5);
-assert.equal(halfHour[0].score, null);
+assert.equal(halfHour[0].estimated, true);
 assert.notEqual(halfHour[3].score, null);
 const evidence = (weightedMatches, digit) =>
   rankConfidence(
@@ -89,8 +90,6 @@ assert.deepEqual(
   [12, 6, 23, 90, 7, 7, 150, 150],
 );
 assert.equal(stayTier(feesModel, -123, "2026-12-24", "12:30", 60), -1);
-assert.equal(advice(0, "paid", false), "Pay the posted rate");
-assert.equal(advice(2, "free", false), "No payment needed for this stay");
 const garages = JSON.parse(
   readFileSync("public/facilities.json", "utf8"),
 ).filter(isGatedGarage);
@@ -105,9 +104,55 @@ assert.equal(isGatedGarage({ ...garages[0], name: "Other address" }), false);
 assert.equal(isGatedGarage({ ...garages[0], kind: "surface" }), false);
 assert.equal(isGatedGarage(undefined), false);
 for (const tier of [-1, 0, 1, 2]) {
-  for (const fee of ["unknown", "free", "paid"]) {
-    assert.equal(advice(tier, fee, true), "Gated garage · Payment required");
-  }
+  assert.equal(advice(tier, true), "Gated garage · Payment required");
+
 }
 assert.equal(stayTier(feesModel, 10864288, "2026-12-24", "05:00", 60), 0);
 assert.equal(stayTier(feesModel, 10864288, "2026-12-24", "13:00", 60), 2);
+
+import { comparePrices } from "./app/comparePrices.ts";
+const lots = [0, 1, 2, 3].map(i => ({
+  number: String(i), kind: "garage", point: [-79 + i * .001, 43],
+}));
+const terms = {half:300, day:1200, night:900};
+const rate = {weekday:terms, weekend:terms, start:420, end:1080, checked:"2026-12-25", firstHour:150};
+const compare = quotes => comparePrices(lots, [-79, 43], 90, {0:rate, 1:{...rate,weekday:{...terms,half:100}}}, quotes, 200,"2026-12-28","12:00",Date.parse("2026-12-26"));
+assert.deepEqual(compare({}).map(row => row.estimate), [300, 900, null]);
+assert.deepEqual(compare({0:"7.50", 2:"0"}).map(row => row.posted), [0, 750, null]);
+import {stayCost} from "./app/comparePrices.ts";
+assert.equal(stayCost(rate,"2026-12-26","12:00",90),600);
+assert.equal(stayCost(rate,"2026-12-28","12:00",240),1200);
+assert.equal(stayCost(rate,"2026-12-28","23:00",240),900);
+assert.equal(stayCost(rate,"2026-12-28","17:00",240),1500);
+assert.equal(comparePrices(lots, [-79,43],60,{0:rate},{},50,"2027-01-15","09:00",Date.parse("2027-01-15"))[0].estimate,null);
+
+// Oxford St, Thursday at 8:21 pm. Zero Thursday tickets, substantial history.
+const oxfordHours = windowHours("2026-12-24", "20:21", 60);
+const oxford = analyze(
+  JSON.parse(readFileSync("public/roads.json", "utf8")),
+  oxfordHours,
+).find((road) => road.id === 10586164);
+assert.equal(oxford.matches, 0);
+assert.equal(oxford.estimated, true);
+assert.equal(oxford.score, 49);
+assert.equal(rankConfidence(oxford, oxfordHours, "f".repeat(168)), null);
+assert.equal(analyze([...sample, {total: 5, counts: {}}], [[0, 1]]).at(-1).score, null);
+
+import { search, label } from "./app/streets.ts";
+const city = JSON.parse(readFileSync("public/roads.json", "utf8"));
+for (const query of [
+  label(oxford), "64-85 Oxford St", "64 — 85  OXFORD STREET.",
+  "64–85 Oxford St&#x20;", "64 Oxford St", "85 Oxford Street",
+]) {
+  assert.equal(search(city, query)[0]?.id, oxford.id, query);
+}
+assert.equal(search(city, "78 Oxford Street").some(r => r.id === oxford.id), false);
+assert.deepEqual(search(city, "  "), []);
+
+import { localStart, upcoming, clockLabel } from "./app/schedule.ts";
+const late = Date.parse("2026-12-26T04:57:00Z");
+assert.deepEqual(localStart(late), {date:"2026-12-25",time:"23:57"});
+assert.equal(upcoming(late).get("2026-12-26")[0], "00:00");
+assert.equal(clockLabel("00:00"), "12:00 AM");
+assert.equal(clockLabel("12:15"), "12:15 PM");
+assert.equal(upcoming(Date.parse("2026-03-08T06:59Z")).get("2026-03-08")[0],"03:00");
