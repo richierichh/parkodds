@@ -124,7 +124,11 @@ export default function MapView({
     });
   }, [map, roads]);
   useEffect(() => {
-    if (!map || !selected) return;
+    if (!map) return;
+    if (!selected) {
+      map.setFilter("focus", ["==", "key", -1]);
+      return;
+    }
     const point = center(selected);
     map.setFilter("focus", ["==", "key", selected.id]);
     map.easeTo({
