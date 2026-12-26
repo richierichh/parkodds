@@ -8,14 +8,10 @@ import {
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { kinds, pinLabels, type Spot } from "./parking";
-import { isGatedGarage } from "./payment";
+import { isGatedGarage, levels, unknown } from "./payment";
 import { admit, monitor } from "./admission";
 import { center } from "./streets";
 import type { Road } from "./activity";
-
-export const colors = ["#219476", "#d58a2b", "#dd6050", "#b2bfcd"];
-export const band = (n: number | null) =>
-  n === null ? 3 : n < 34 ? 0 : n < 67 ? 1 : 2;
 
 export default function MapView({
   location,
@@ -25,15 +21,15 @@ export default function MapView({
   roads,
   selected,
   pick,
-  onDensity,
+  tiers,
 }: {
   location?: { point: [number, number]; accuracy: number };
   spots: Spot[];
   spot?: Spot;
   openSpot: (s: Spot) => void;
-  roads: (Road & { matches: number; score: number | null })[];
+  roads: Road[];
   selected?: Road;
-  onDensity: (low: boolean) => void;
+  tiers: Record<number, number>;
   pick: (x: number, y: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -172,51 +168,6 @@ export default function MapView({
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
           });
-          m.addSource("density", {
-            type: "geojson",
-            data: { type: "FeatureCollection", features: [] },
-          });
-          m.addLayer({
-            id: "density",
-            type: "heatmap",
-            source: "density",
-            maxzoom: 13,
-            paint: {
-              "heatmap-weight": [
-                "interpolate",
-                ["linear"],
-                ["get", "count"],
-                0,
-                0,
-                25,
-                1,
-              ],
-              "heatmap-radius": 22,
-              "heatmap-opacity": [
-                "interpolate",
-                ["linear"],
-                ["zoom"],
-                12,
-                0.8,
-                13,
-                0,
-              ],
-              "heatmap-color": [
-                "interpolate",
-                ["linear"],
-                ["heatmap-density"],
-                0,
-                "transparent",
-                0.2,
-                colors[0],
-                0.5,
-                colors[1],
-                1,
-                colors[2],
-              ],
-            },
-          });
-          m.on("zoom", () => onDensity(m.getZoom() < 13));
           if (!lease)
             m.addLayer({
               id: "curb",
@@ -245,7 +196,7 @@ export default function MapView({
             source: "streets",
             layout: { "line-cap": "round" },
             paint: {
-              "line-color": ["step", ["zoom"], colors[3], 13, ["get", "color"]],
+              "line-color": ["get", "color"],
               "line-width": [
                 "interpolate",
                 ["linear"],
@@ -302,25 +253,15 @@ export default function MapView({
   useEffect(() => {
     if (!map) return;
     const source = map.getSource("streets") as GeoJSONSource;
-    (map.getSource("density") as GeoJSONSource).setData({
-      type: "FeatureCollection",
-      features: roads
-        .filter((r) => r.score !== null)
-        .map((r) => ({
-          type: "Feature",
-          geometry: { type: "Point", coordinates: center(r) },
-          properties: { count: r.matches },
-        })),
-    });
     source.setData({
       type: "FeatureCollection",
       features: roads.map((r) => ({
         type: "Feature",
         geometry: { type: "LineString", coordinates: r.path },
-        properties: { name: r.name, key: r.id, color: colors[band(r.score)] },
+        properties: { name: r.name, key: r.id, color: (levels[tiers[r.id]] ?? unknown).color },
       })),
     });
-  }, [map, roads]);
+  }, [map, roads, tiers]);
   useEffect(() => {
     if (!map) return;
     const pins: Marker[] = [];
@@ -368,6 +309,12 @@ export default function MapView({
         const gated = isGatedGarage(s);
         el.title =
           kinds[s.kind] + " · " + s.name + (gated ? " · Gated, payment required" : "");
+        if (s.road) {
+          const level = levels[tiers[s.road.id]] ?? unknown;
+          el.style.setProperty("--pin", level.color);
+          el.dataset.tier = String(tiers[s.road.id] ?? -1);
+          el.title += " · Nonpayment activity: " + level.name;
+        }
         el.setAttribute("aria-label", el.title);
         el.setAttribute("aria-pressed", String(s === highlighted));
         const pin = document.createElement("span");
@@ -400,7 +347,7 @@ export default function MapView({
       map.off("resize", refresh);
       pins.forEach((p) => p.remove());
     };
-  }, [map, spots, spot, selected, openSpot]);
+  }, [map, spots, spot, selected, openSpot, tiers]);
   useEffect(() => {
     if (!map) return;
     if (location) {

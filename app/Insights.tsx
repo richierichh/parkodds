@@ -1,9 +1,5 @@
 import type { Road } from "./activity";
-export default function Insights({
-  road: r,
-}: {
-  road: Road & { matches: number };
-}) {
+export default function Insights({ road: r }: { road: Road }) {
   const hours = Array.from({ length: 24 }, (_, h) =>
     Array.from({ length: 7 }, (_, d) => r.counts[d * 24 + h] || 0).reduce(
       (a, b) => a + b,
@@ -11,10 +7,6 @@ export default function Insights({
   );
   return (
     <footer>
-      <strong>{r.matches} matched tickets in overlapping weekday hours</strong>
-      <p>
-        Jan 2022 – Dec 2025 · {r.total.toLocaleString()} total on this block
-      </p>
       {r.total > 0 && (
         <>
           <strong>Tickets by hour · all days</strong>
@@ -39,24 +31,23 @@ export default function Insights({
       <details>
         <summary>Method, sources & privacy</summary>
         <p>
-          We rank Toronto blocks with at least 120 tickets overall and 3 in the
-          selected weekday and time window. Partial hours count proportionally.
-          At least 100 blocks must qualify. Ties share the middle rank. Red
-          means the block ranks 67 or higher among those blocks. The rank does
-          not estimate your chance of a ticket.
+          The five levels compare nonpayment ticket activity on this block with
+          2024 stays starting between 9 am and 6 pm. The model uses the selected
+          month, weekday, time and duration, plus ticket history from 2025.
+          Blocks need 30 nonpayment tickets that year.
         </p>
         <p>
-          Confidence describes the history behind the street rank. Medium
-          requires 10 weighted tickets and matches in at least 2 years,
-          including 2024 or 2025. High requires 20 and at least 3 years,
-          including 2025. Other scored blocks show Low. We count years only for
-          hours overlapping the stay by at least 15 minutes. These rules do not
-          measure prediction accuracy.
+          Comparable days use the same weekday, start minute and duration in
+          2022–25, including days when parking may have been free. Confidence
+          describes the amount of evidence. Medium needs tickets on four such
+          days across two years including 2024 or 2025. High needs ten across
+          three years including 2025. Otherwise it’s low. We don’t observe
+          patrols or the number of unpaid stays.
         </p>
         <p>
           Street ranges approximate both curbs. Normalized street names and
           unique ranges matched 92.2% of filtered records. Accuracy is
-          unaudited. GPS stays on this device. Municipal property tickets are
+          unaudited. Navigate opens an external map with the destination. Municipal property tickets are
           counted separately at unique Green P addresses. An address match
           cannot identify the exact stall or establish that a ticket was issued
           inside a garage.

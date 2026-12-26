@@ -1,7 +1,7 @@
 type Node = number | [number, number, number, number];
 export type PaymentModel = {
   trees: Node[][];
-  cuts: [number, number];
+  cuts: [number, number, number, number];
   profiles: Record<string, Record<string, number[]>>;
 };
 
@@ -47,6 +47,7 @@ export function stayFeatures(
     stats[167 + month],
     weekly,
     pooled,
+    ...stats.slice(180, 183),
   ];
 }
 
@@ -60,9 +61,9 @@ export function stayTier(
   if (!date || !time) return -1;
   const year = Math.min(2025, Number(date.slice(0, 4)) - 1);
   const stats = model.profiles[year]?.[street];
-  if (!stats) return -1;
+  if (stats?.length !== 183) return -1;
   const p = classify(model, stayFeatures(stats, date, time, duration));
-  return p < model.cuts[0] ? 0 : p < model.cuts[1] ? 1 : 2;
+  return activityTier(p, model.cuts);
 }
 
 // Only locations present in both Green P Park Modern and our facility inventory.
@@ -84,10 +85,69 @@ export function isGatedGarage(spot?: {
   );
 }
 
-export function advice(tier: number, gated: boolean) {
-  if (gated) return "Gated garage · Payment required";
-  if (tier === 0) return "Skip payment only if this stay is free";
-  if (tier === 1) return "Check the meter and pay if required";
-  if (tier === 2) return "Pay the posted rate unless exempt";
-  return "Check the posted hours and rate";
+export const levels = [
+  { name: "Very low", color: "#008463" },
+  { name: "Low", color: "#80bb36" },
+  { name: "Moderate", color: "#efb91a" },
+  { name: "High", color: "#f47a21" },
+  { name: "Very high", color: "#db354c" },
+];
+export const unknown = { name: "Unknown", color: "#9caec0" };
+
+export function activityTier(p: number, cuts: number[]) {
+  if (!Number.isFinite(p) || cuts.length !== levels.length - 1) return -1;
+  const index = cuts.findIndex((cut) => p < cut);
+  return index < 0 ? cuts.length : index;
+}
+
+export function mapTiers(
+  model: PaymentModel,
+  date: string,
+  time: string,
+  duration: number,
+) {
+  const tiers: Record<number, number> = {};
+  const year = Math.min(2025, Number(date.slice(0, 4)) - 1);
+  if (model && date && time) {
+    for (const id of Object.keys(model.profiles[year] ?? {}))
+      tiers[+id] = stayTier(model, +id, date, time, duration);
+  }
+  return tiers;
+}
+
+// Count comparable stays, not calendar dates of issue. A stay crossing
+// midnight belongs to its arrival day. Exclude incomplete final windows.
+export function historySummary(
+  minutes: number[],
+  date: string,
+  time: string,
+  duration: number,
+) {
+  const [h, m] = time.split(":").map(Number);
+  const weekday = new Date(date + "T00:00:00Z").getUTCDay();
+  const first = ((weekday + 1) % 7) * 1440 + h * 60 + m; // Jan 1 2022 was Saturday
+  const week = 7 * 1440;
+  const days = Math.floor((1461 * 1440 - first - duration) / week) + 1;
+  let tickets = 0;
+  const active = new Set<number>(),
+    years = new Set<number>();
+  for (const minute of minutes) {
+    const elapsed = minute - first;
+    const i = Math.floor(elapsed / week);
+    if (elapsed < 0 || i >= days || elapsed % week >= duration) continue;
+    tickets++;
+    active.add(i);
+    years.add(
+      new Date(Date.UTC(2022, 0, 1, 0, first + i * week)).getUTCFullYear(),
+    );
+  }
+  const confidence =
+    active.size >= 10 && years.size >= 3 && years.has(2025)
+      ? "High"
+      : active.size >= 4 &&
+          years.size >= 2 &&
+          (years.has(2024) || years.has(2025))
+        ? "Medium"
+        : "Low";
+  return { tickets, days, active: active.size, confidence };
 }

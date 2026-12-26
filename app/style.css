@@ -562,29 +562,6 @@ select {
 .recommendation small + small {
   margin-top: 0;
 }
-.tiers {
-  display: flex;
-  gap: 5px;
-  margin: 11px 0 9px;
-}
-.tiers span {
-  background: #ffffffd9;
-  flex: 1;
-  border-radius: 7px;
-  font-size: 12px;
-  text-align: center;
-  padding: 6px 0;
-  color: #516477;
-  font-weight: 600;
-}
-.tiers [aria-current] {
-  background: var(--accent);
-  color: white;
-}
-.tiers [aria-current]::before {
-  content: "✓ ";
-  font-weight: 700;
-}
 .frequency {
   color: var(--muted);
   font-size: 13px;
@@ -855,9 +832,6 @@ footer p {
     padding: 11px 12px;
     margin: 2px 0 12px;
   }
-  .tiers {
-    margin: 8px 0;
-  }
   .frequency strong {
     font-size: 15px;
   }
@@ -1050,14 +1024,6 @@ select {
   border-radius: 9px;
   font-size: 16px;
 }
-.prices strong {
-  display: block;
-  padding: 10px;
-  color: #086957;
-  background: #e1f6ef;
-  border-radius: 10px;
-}
-
 @media (max-width: 760px) {
   section:has(.score):not(:has(.title[aria-expanded="true"], details[open])) {
     max-height: min(calc(100dvh - 163px), max(360px, 48dvh));
@@ -1086,4 +1052,125 @@ select {
 @media (max-width: 760px) {
   .brand .city { width: 92px; font-size: 12px; padding: 2px; }
   .us #map .maplibregl-ctrl-bottom-right { bottom: 49dvh; }
+}
+
+/* Toronto street activity */
+.activity {
+  background: color-mix(in srgb, var(--activity) 10%, white);
+  border: 1px solid color-mix(in srgb, var(--activity) 26%, white);
+  border-radius: 18px;
+  padding: 14px 16px;
+}
+.activity-head, .meter, .compare-link, .price-actions a {
+  display: flex;
+  align-items: center;
+}
+.activity-head { justify-content: space-between; gap: 8px; }
+.activity .scope { color: #40556d; }
+.activity strong {
+  display: block;
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -0.9px;
+}
+.meter {
+  gap: 4px;
+  align-items: end;
+  height: 36px;
+}
+.meter i {
+  background: #263f571f;
+  width: 11px;
+  height: 100%;
+  border-radius: 3px;
+}
+.meter i:nth-child(1) { height: 30%; }
+.meter i:nth-child(2) { height: 47%; }
+.meter i:nth-child(3) { height: 65%; }
+.meter i:nth-child(4) { height: 82%; }
+.meter .lit { background: var(--activity); }
+.evidence {
+  display: grid;
+  gap: 3px;
+  border-top: 1px solid #18344c1a;
+  margin-top: 10px;
+  padding-top: 9px;
+  font-size: 13px;
+}
+.evidence span + span, .activity small {
+  color: #3c5167;
+  font-size: 12px;
+}
+.activity small { display: block; margin-top: 8px; }
+.compare-link {
+  background: #096954;
+  color: white;
+  width: 100%;
+  font-weight: 650;
+  margin-top: 12px;
+  border-radius: 14px;
+}
+.compare-link:hover { background: #075541; }
+.trends { margin-top: 5px; background: transparent; }
+.history { margin-top: 10px; }
+.price-row.best {
+  border: 1px solid #85cab6;
+  color: #075643;
+  background: #e6faf3;
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.best-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  letter-spacing: 0.65px;
+  text-transform: uppercase;
+}
+.price-row details { margin-top: 5px; }
+.price-actions { text-align: right; }
+.price-actions b { font-size: 19px; }
+.price-actions a { justify-content: end; gap: 5px; min-height: 38px; font-size: 13px; }
+.prices label { padding: 6px 0; }
+.prices label select { margin: 0; width: 96px; }
+.parking.street .pin { color: #102336; }
+.parking.street:is([data-tier="0"],[data-tier="4"]):not(.active) .pin { color: white; }
+@media (max-width: 1000px) {
+  .activity-legend { gap: 8px; padding: 8px 10px; font-size: 11px; }
+  .activity-legend strong { display: none; }
+  .activity-legend span { gap: 3px; }
+}
+@media (max-width: 760px) {
+  section:has(.modes):not(:has([aria-expanded=true],details[open])) {
+    max-height: min(calc(100dvh - 165px), max(345px, 51dvh));
+  }
+  section:has(.trends[aria-expanded=true]) {
+    max-height: calc(100dvh - 165px);
+  }
+  .modes { margin-bottom: 4px; }
+  .schedule { margin: 3px 0; }
+  .activity { margin-top: 8px; padding: 10px 12px; }
+  .activity strong { font-size: 24px; }
+  .evidence { margin-top: 6px; padding-top: 6px; }
+  .activity small { margin-top: 4px; }
+  .compare-link { margin-top: 8px; }
+  .prices { margin-top: 6px; }
+}
+@media (max-width: 390px) {
+  .activity-legend { font-size: 10px; gap: 6px; padding-inline: 7px; }
+}
+@media (max-width: 350px) {
+  .activity-legend { gap: 4px; }
+  .activity-legend i { width: 6px; height: 6px; }
+}
+
+@media (max-height: 630px) and (max-width: 760px) {
+  .activity-legend { display: flex; top: 119px; padding-block: 4px; }
+  main:not(.us) #map :is(.maplibregl-ctrl-top-right, .mapboxgl-ctrl-top-right) { top: 141px; }
+  .pitch { top: 151px; }
+}
+@media (max-width: 760px) {
+  section:has(.prices) { max-height: min(calc(100dvh - 165px), max(420px, 58dvh)); }
+  .price-actions { align-self: start; }
 }

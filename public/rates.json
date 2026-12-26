@@ -104,6 +104,36 @@
       "night": 600
     }
   },
+  "131": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 540,
+    "weekday": {
+      "day": null,
+      "half": 225,
+      "night": 800
+    },
+    "weekend": {
+      "day": null,
+      "half": 225,
+      "night": 800
+    }
+  },
+  "139": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1600,
+      "half": 275,
+      "night": 900
+    },
+    "weekend": {
+      "day": null,
+      "half": 275,
+      "night": 900
+    }
+  },
   "141": {
     "checked": "2026-12-25",
     "end": 1080,
@@ -134,6 +164,21 @@
       "night": 600
     }
   },
+  "143": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 540,
+    "weekday": {
+      "day": null,
+      "half": 250,
+      "night": 800
+    },
+    "weekend": {
+      "day": null,
+      "half": 250,
+      "night": 800
+    }
+  },
   "144": {
     "checked": "2026-12-25",
     "end": 1080,
@@ -146,6 +191,21 @@
     "weekend": {
       "day": null,
       "half": 225,
+      "night": 700
+    }
+  },
+  "146": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1000,
+      "half": 175,
+      "night": 700
+    },
+    "weekend": {
+      "day": null,
+      "half": 175,
       "night": 700
     }
   },
@@ -178,6 +238,21 @@
       "day": 1200,
       "half": 300,
       "night": 900
+    }
+  },
+  "152": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 540,
+    "weekday": {
+      "day": null,
+      "half": 225,
+      "night": 700
+    },
+    "weekend": {
+      "day": null,
+      "half": 225,
+      "night": 700
     }
   },
   "155": {
@@ -345,6 +420,21 @@
       "night": 600
     }
   },
+  "179": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": null,
+      "half": 200,
+      "night": 700
+    },
+    "weekend": {
+      "day": null,
+      "half": 200,
+      "night": 700
+    }
+  },
   "18": {
     "checked": "2026-12-25",
     "end": 1080,
@@ -360,6 +450,21 @@
       "night": 600
     }
   },
+  "180": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 1000,
+      "half": 225,
+      "night": 800
+    },
+    "weekend": {
+      "day": null,
+      "half": 225,
+      "night": 700
+    }
+  },
   "183": {
     "checked": "2026-12-25",
     "end": 1080,
@@ -371,6 +476,21 @@
     },
     "weekend": {
       "day": 700,
+      "half": 175,
+      "night": 500
+    }
+  },
+  "184": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 420,
+    "weekday": {
+      "day": 700,
+      "half": 175,
+      "night": 500
+    },
+    "weekend": {
+      "day": 800,
       "half": 175,
       "night": 500
     }
@@ -785,6 +905,21 @@
       "night": 700
     }
   },
+  "277": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 540,
+    "weekday": {
+      "day": null,
+      "half": 275,
+      "night": 900
+    },
+    "weekend": {
+      "day": null,
+      "half": 275,
+      "night": 900
+    }
+  },
   "28": {
     "checked": "2026-12-25",
     "end": 1080,
@@ -1045,6 +1180,51 @@
       "day": 1100,
       "half": 200,
       "night": 700
+    }
+  },
+  "501": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 540,
+    "weekday": {
+      "day": null,
+      "half": 175,
+      "night": 700
+    },
+    "weekend": {
+      "day": null,
+      "half": 175,
+      "night": 700
+    }
+  },
+  "502": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 540,
+    "weekday": {
+      "day": null,
+      "half": 150,
+      "night": 600
+    },
+    "weekend": {
+      "day": null,
+      "half": 150,
+      "night": 600
+    }
+  },
+  "504": {
+    "checked": "2026-12-25",
+    "end": 1080,
+    "start": 540,
+    "weekday": {
+      "day": null,
+      "half": 200,
+      "night": 800
+    },
+    "weekend": {
+      "day": null,
+      "half": 200,
+      "night": 800
     }
   },
   "505": {
@@ -1350,6 +1530,21 @@
       "day": 800,
       "half": 200,
       "night": 300
+    }
+  },
+  "711": {
+    "checked": "2026-12-25",
+    "end": 960,
+    "start": 480,
+    "weekday": {
+      "day": null,
+      "half": 100,
+      "night": 400
+    },
+    "weekend": {
+      "day": null,
+      "half": 100,
+      "night": 400
     }
   },
   "78": {

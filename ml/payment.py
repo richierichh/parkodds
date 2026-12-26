@@ -10,7 +10,8 @@ from boost import lgb
 
 DURATIONS = [30, 60, 90, 120, 180, 240]
 FEATURES = ["month", "weekday", "start_hour", "duration", "annual",
-            "month_count", "window_minutes_weighted", "all_days_weighted"]
+            "month_count", "window_minutes_weighted", "all_days_weighted",
+            "ticket_days", "last_91_days", "previous_91_days"]
 
 
 def read():
@@ -41,8 +42,12 @@ def profiles(events, year):
             continue
         minutes = np.array(times)
         index = ((minutes//1440+weekday)%7)*24+minutes%1440//60
+        end = len(months) * 1440
+        recent = int(np.sum(minutes >= end - 91 * 1440))
+        previous = int(np.sum(minutes >= end - 182 * 1440)) - recent
         result[street] = (np.bincount(index, minlength=168).tolist()+
-                          np.bincount(months[minutes//1440],minlength=13)[1:].tolist())
+                          np.bincount(months[minutes//1440],minlength=13)[1:].tolist()+
+                          [len(np.unique(minutes//1440)), recent, previous])
     return result
 
 
@@ -80,7 +85,7 @@ def examples(events, year, history):
         weekly += length*hours[keys,(dow*24+h+offset)%168]
         pooled += length*daytime[keys,(h+offset)%24]
     x = np.column_stack([month,dow,h,duration,hours.sum(axis=1)[keys],
-                         stats[keys,167+month],weekly,pooled])
+                         stats[keys,167+month],weekly,pooled,stats[keys,180:183]])
     return x.astype("f4"),y
 
 
@@ -96,6 +101,22 @@ def flatten(node, output):
     return index
 
 
+def export_history(events, streets):
+    # Keep exact timestamps off the map's critical path. Each selected street
+    # loads one shard of wall-clock minutes since the start of 2022.
+    folder = Path("public/nonpayment")
+    folder.mkdir(exist_ok=True)
+    shards = [{} for _ in range(32)]
+    for street in streets:
+        times = []
+        for year in range(2022, 2026):
+            offset = (dt.date(year, 1, 1) - dt.date(2022, 1, 1)).days * 1440
+            times.extend(offset + t for t in events[year].get(street, []))
+        shards[int(street) % len(shards)][street] = sorted(times)
+    for i, shard in enumerate(shards):
+        (folder / f"{i}.json").write_text(json.dumps(shard, separators=(",", ":")))
+
+
 def main():
     events = read()
     history = {year:profiles(events,year) for year in range(2022,2026)}
@@ -105,18 +126,21 @@ def main():
     valid = lgb.Dataset(vx,label=vy,reference=train)
     model = lgb.train(dict(objective="binary",metric="binary_logloss",learning_rate=.07,
         num_leaves=20,min_data_in_leaf=200,lambda_l2=4,num_threads=4,verbosity=-1,
-        deterministic=True,force_col_wise=True,seed=42,monotone_constraints=[0,0,0,1,0,0,1,1]),
+        deterministic=True,force_col_wise=True,seed=42,monotone_constraints=[0,0,0,1,0,0,1,1,0,0,0]),
         train,num_boost_round=180,valid_sets=[valid],callbacks=[lgb.early_stopping(15,verbose=False)])
-    # Cut points are validation quartiles, independent of payment instructions.
-    cuts = np.quantile(model.predict(vx,num_threads=4),[.25,.75])
+    # One fixed reference for every stay so longer stays cannot drop a tier.
+    # Daytime is a comparison cohort, not a claim about chargeable hours.
+    daytime = (vx[:,2] >= 9) & (vx[:,2] < 18)
+    cuts = np.quantile(model.predict(vx[daytime],num_threads=4),[.2,.4,.6,.8])
+    assert np.all(np.diff(cuts) > 0)
     tx,ty = examples(events,2025,history[2024])
     p = model.predict(tx,num_threads=4)
     tier = np.searchsorted(cuts,p,side="right")
-    report = dict(training_rows=len(y), validation_rows=len(vy),test_rows=len(ty),
+    report = dict(daytime_validation_rows=int(daytime.sum()), training_rows=len(y), validation_rows=len(vy),test_rows=len(ty),
                   rounds=model.best_iteration, brier=float(np.mean((p-ty)**2)),
                   constant_brier=float(np.mean((y.mean()-ty)**2)),
-                  observed_by_tier=[float(ty[tier==i].mean()) for i in range(3)],
-                  counts_by_tier=[int(sum(tier==i)) for i in range(3)])
+                  observed_by_tier=[float(ty[tier==i].mean()) for i in range(5)],
+                  counts_by_tier=[int(sum(tier==i)) for i in range(5)])
     print(report, cuts)
     trees = []
     for info in model.dump_model()["tree_info"]:
@@ -124,6 +148,7 @@ def main():
         flatten(info["tree_structure"],tree)
         trees.append(tree)
     Path("ml/payment-results.json").write_text(json.dumps(report,indent=2)+"\n")
+    export_history(events, history[2025])
     export = dict(trees=trees,cuts=cuts.tolist(),profiles={k:v for k,v in history.items() if k>=2023})
     Path("public/payment-model.json").write_text(json.dumps(export,separators=(",",":")))
     Path("raw/payment-check.json").write_text(json.dumps([[row.tolist(),float(pred)] for row,pred in zip(tx[::500],p[::500])]))
