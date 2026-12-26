@@ -1,4 +1,5 @@
 "use client";
+import Guide from "./Guide";
 import { parking, kinds, type Kind, type Spot } from "./parking";
 import Frequency, { Capacity } from "./Frequency";
 import Insights from "./Insights";
@@ -214,6 +215,7 @@ export default function Home() {
         <section key={spot?.name ?? id}>
           <strong>{spot.name}</strong>
           <ParkingInfo spot={spot} />
+          <Guide spot={spot} score={null} />
           <Frequency spot={spot} hours={hours} />
           <p>No nearby street score available.</p>
         </section>
@@ -229,6 +231,7 @@ export default function Home() {
             {expanded ? <ChevronDown /> : <ChevronUp />}
           </button>
           {spot && <ParkingInfo spot={spot} />}
+          <Guide spot={spot} score={r.score} />
           <Frequency road={r} spot={spot} hours={hours} />
           {spot && spot.kind !== "street" && (
             <div className="nearby">Nearby street score only · {label(r)}</div>
