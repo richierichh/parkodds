@@ -51,7 +51,7 @@ export class Quota {
         covered > actual
       )
         return deny;
-      if (!b || start >= b.end) {
+      if (!b || (b.stopped && b.end === undefined) || start >= b.end) {
         if (covered !== 0) return deny;
         sql.exec("DELETE FROM leases");
         b = {
