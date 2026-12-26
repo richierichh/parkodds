@@ -7,6 +7,7 @@ import {
   type GeoJSONSource,
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { kinds, type Spot } from "./parking";
 import { center } from "./streets";
 import type { Road } from "./activity";
 
@@ -15,11 +16,17 @@ export const band = (n: number | null) =>
   n === null ? 3 : n < 34 ? 0 : n < 67 ? 1 : 2;
 
 export default function MapView({
+  spots,
+  spot,
+  openSpot,
   roads,
   selected,
   pick,
   onDensity,
 }: {
+  spots: Spot[];
+  spot?: Spot;
+  openSpot: (s: Spot) => void;
   roads: (Road & { matches: number; score: number | null })[];
   selected?: Road;
   onDensity: (low: boolean) => void;
@@ -182,23 +189,52 @@ export default function MapView({
   }, [map, roads]);
   useEffect(() => {
     if (!map) return;
-    if (!selected) {
+    const pins: Marker[] = [];
+    function refresh() {
+      pins.splice(0).forEach((p) => p.remove());
+      if (map!.getZoom() < 13) return;
+      const bounds = map!.getBounds();
+      for (const s of spots) {
+        if (!bounds.contains(s.point)) continue;
+        const el = document.createElement("button");
+        el.className = "parking " + s.kind + (s === spot ? " active" : "");
+        el.title = kinds[s.kind] + " · " + s.name;
+        el.setAttribute("aria-label", el.title);
+        el.innerHTML = "<span>P</span>";
+        el.onclick = (e) => {
+          e.stopPropagation();
+          openSpot(s);
+        };
+        pins.push(new Marker({ element: el }).setLngLat(s.point).addTo(map!));
+      }
+    }
+    refresh();
+    map.on("moveend", refresh);
+    return () => {
+      map.off("moveend", refresh);
+      pins.forEach((p) => p.remove());
+    };
+  }, [map, spots, spot, openSpot]);
+  useEffect(() => {
+    if (!map) return;
+    if (!selected && !spot) {
       map.setFilter("focus", ["==", "key", -1]);
       return;
     }
-    const point = center(selected);
-    map.setFilter("focus", ["==", "key", selected.id]);
+    const point = spot?.point ?? center(selected!);
+    map.setFilter("focus", ["==", "key", selected?.id ?? -1]);
     map.easeTo({
       center: point,
-      zoom: 16,
+      zoom: spot ? Math.max(map.getZoom(), 16) : 16,
       offset: innerWidth > 760 ? [190, 0] : [0, -65],
       duration: 400,
     });
+    if (spot) return;
     const pin = new Marker({ color: "#fff" }).setLngLat(point).addTo(map);
     return () => {
       pin.remove();
     };
-  }, [map, selected]);
+  }, [map, selected, spot]);
   return (
     <div id="map" ref={host}>
       {error && "Map unavailable. Use street search."}
