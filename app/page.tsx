@@ -152,18 +152,12 @@ export default function Home() {
       .map((road) => ({ road, d: distance(road, x, y) }))
       .filter((a) => a.d <= Math.max(22, Math.min(accuracy, 70)))
       .sort((a, b) => a.d - b.d);
-    if (nearby.length === 1) choose(nearby[0].road);
-    else {
-      select(undefined);
-      offer(nearby.map((x) => x.road));
-    }
+    if (nearby.length === 1) return choose(nearby[0].road);
+    select(undefined);
+    offer(nearby.map((x) => x.road));
     say(
       (accuracy ? "GPS ±" + Math.ceil(accuracy) + " m · " : "") +
-        (nearby.length > 1
-          ? "Choose your street"
-          : nearby.length
-            ? ""
-            : "No supported street nearby. Try search."),
+        (nearby.length ? "Choose your street" : "No supported street nearby. Try search."),
     );
   }
   const openSpot = useCallback(
@@ -276,15 +270,14 @@ export default function Home() {
           )}
           <button
             aria-pressed={!!location}
+            disabled={!roads.length}
             aria-label="Find my location"
             onClick={gps}
           >
             <LocateFixed />
           </button>
         </div>
-        {((message && (!location || !selected)) ||
-          query ||
-          choices.length > 0) && (
+        {(message || query || choices.length > 0) && (
           <aside role="status">
             {message ||
               (query && !choices.length ? "No matching street range" : "")}
@@ -455,7 +448,7 @@ export default function Home() {
           </div>
           {cheap ? (
             <Prices
-              key={JSON.stringify([scheduled, duration, location?.point])}
+              key={JSON.stringify([date, time, duration, location?.point])}
               spots={spots}
               origin={location?.point ?? spot?.point ?? center(r!)}
               date={date}
