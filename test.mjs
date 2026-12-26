@@ -7,3 +7,20 @@ assert.deepEqual(windowHours("2026-12-26", "23:45", 90), [
 ]);
 assert.equal(rank([0, 1, 1, 2], 1), 50);
 assert.equal(analyze([{ total: 60, counts: {} }], [[0, 1]])[0].score, null);
+import { expectedCount } from "./app/activity.ts";
+assert.equal(
+  expectedCount({ 0: 209, 96: 208 }, [
+    [0, 0.5],
+    [96, 1],
+  ]),
+  1.5,
+);
+const sample = Array.from({ length: 100 }, () => ({
+  total: 120,
+  counts: { 0: 3 },
+}));
+assert.equal(analyze(sample, [[0, 1]])[0].score, 50);
+assert.equal(
+  analyze([...sample, { total: 119, counts: { 0: 5 } }], [[0, 1]]).at(-1).score,
+  null,
+);

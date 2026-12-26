@@ -3,6 +3,7 @@ export type Road = {
   name: string;
   path: number[][];
   ranges: number[];
+  years: number[][];
   counts: Record<number, number>;
   total: number;
   top: string;
@@ -32,16 +33,22 @@ export function rank(sorted: number[], value: number) {
   }
   return Math.round((50 * (bound(false) + bound(true))) / sorted.length);
 }
-export function analyze(roads: Road[], hours: [number, number][]) {
-  const values = roads.map((r) =>
-    hours.reduce(
-      (s, [i, w]) =>
-        s + ((r.counts[i] || 0) * w) / (Math.floor(i / 24) === 3 ? 53 : 52),
-      0,
-    ),
+// Sunday-first weekday totals for Jan 2022 through Dec 2025.
+const observedDays = [209, 209, 209, 209, 208, 208, 209];
+export function expectedCount(
+  counts: Record<number, number>,
+  hours: [number, number][],
+) {
+  return hours.reduce(
+    (s, [i, w]) =>
+      s + ((counts[i] || 0) * w) / observedDays[Math.floor(i / 24)],
+    0,
   );
+}
+export function analyze(roads: Road[], hours: [number, number][]) {
+  const values = roads.map((r) => expectedCount(r.counts, hours));
   const reference = values
-    .filter((_, i) => roads[i].total >= 30)
+    .filter((_, i) => roads[i].total >= 120)
     .sort((a, b) => a - b);
   return roads.map((r, i) => {
     const matches = hours.reduce((s, [j]) => s + (r.counts[j] || 0), 0);
@@ -49,7 +56,7 @@ export function analyze(roads: Road[], hours: [number, number][]) {
       ...r,
       matches,
       score:
-        r.total >= 30 && matches >= 3 && reference.length >= 100
+        r.total >= 120 && matches >= 3 && reference.length >= 100
           ? rank(reference, values[i])
           : null,
     };
