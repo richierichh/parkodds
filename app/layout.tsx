@@ -1,3 +1,4 @@
+import "mapbox-gl/dist/mapbox-gl.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 export const metadata = { title: "Park Odds · Toronto" };

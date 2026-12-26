@@ -1,0 +1,12 @@
+name = "park-odds-quota"
+main = "worker.mjs"
+compatibility_date = "2025-05-01"
+[vars]
+MODE = "off"
+ORIGIN = "https://invalid.example"
+[[durable_objects.bindings]]
+name = "QUOTA"
+class_name = "Quota"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Quota"]
