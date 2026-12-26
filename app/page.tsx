@@ -125,7 +125,7 @@ export default function Home() {
               <X />
             </button>
           )}
-          <button aria-label="Find my location" onClick={gps}>
+          <button disabled={!roads.length} aria-label="Find my location" onClick={gps}>
             <LocateFixed />
           </button>
         </div>
