@@ -1188,3 +1188,16 @@ select {
   section:has(.prices) { max-height: min(calc(100dvh - 165px), max(420px, 58dvh)); }
   .price-actions { align-self: start; }
 }
+
+#map .crosshair { background: #283548; box-shadow: 0 1px 6px #0005; }
+.directions, .directions a { display: flex; align-items: center; gap: 5px; }
+.directions { justify-content: space-between; font-size: 13px; margin: 4px 0; }
+.directions b { font-weight: 560; }
+.directions a { min-height: 44px; min-width: 44px; justify-content: center; }
+.directions svg { width: 24px; height: 24px; }
+.price-actions .directions { gap: 0; }
+.price-actions .directions a { justify-content: center; }
+@media (max-width: 355px) {
+  .directions { font-size: 12px; }
+  .directions a { gap: 2px; }
+}

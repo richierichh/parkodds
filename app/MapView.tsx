@@ -15,6 +15,8 @@ import type { Road } from "./activity";
 
 export default function MapView({
   location,
+  gpsFix,
+  pickedPoint,
   spots,
   spot,
   openSpot,
@@ -23,6 +25,8 @@ export default function MapView({
   pick,
   tiers,
 }: {
+  gpsFix?: { point: [number, number]; accuracy: number };
+  pickedPoint?: Spot["point"];
   location?: { point: [number, number]; accuracy: number };
   spots: Spot[];
   spot?: Spot;
@@ -348,27 +352,36 @@ export default function MapView({
       pins.forEach((p) => p.remove());
     };
   }, [map, spots, spot, selected, openSpot, tiers]);
+  // Keep the last GPS fix independent of the destination and camera.
+  useEffect(() => {
+    if (!map || !gpsFix) return;
+    const dot = document.createElement("div");
+    dot.className = "gps";
+    dot.setAttribute("aria-label", "Last known location");
+    dot.innerHTML = "<div></div>";
+    const position = new marker.current({ element: dot })
+      .setLngLat(gpsFix.point)
+      .addTo(map);
+    const radius = () => {
+      const metresPerPixel =
+        (78271.52 * Math.cos((gpsFix.point[1] * Math.PI) / 180)) /
+        Math.pow(2, map.getZoom());
+      dot.style.setProperty(
+        "--size",
+        Math.min(2000, (2 * gpsFix.accuracy) / metresPerPixel) + "px",
+      );
+    };
+    radius();
+    map.on("zoom", radius);
+    return () => {
+      map.off("zoom", radius);
+      position.remove();
+    };
+  }, [map, gpsFix]);
   useEffect(() => {
     if (!map) return;
     if (location) {
       map.setFilter("focus", ["==", "key", selected?.id ?? -1]);
-      const dot = document.createElement("div");
-      dot.className = "gps";
-      dot.innerHTML = "<div></div>";
-      const position = new marker.current({ element: dot })
-        .setLngLat(location.point)
-        .addTo(map);
-      const radius = () => {
-        const metresPerPixel =
-          (78271.52 * Math.cos((location.point[1] * Math.PI) / 180)) /
-          Math.pow(2, map.getZoom());
-        dot.style.setProperty(
-          "--size",
-          Math.min(2000, (2 * location.accuracy) / metresPerPixel) + "px",
-        );
-      };
-      radius();
-      map.on("zoom", radius);
       const mobile = innerWidth <= 760;
       const bottom =
         document.querySelector("section")?.getBoundingClientRect().top ??
@@ -385,16 +398,13 @@ export default function MapView({
         curve: 1.55,
         easing: (t) => t * t * (3 - 2 * t),
       });
-      return () => {
-        map.off("zoom", radius);
-        position.remove();
-      };
+      return;
     }
-    if (!selected && !spot) {
+    if (!selected && !spot && !pickedPoint) {
       map.setFilter("focus", ["==", "key", -1]);
       return;
     }
-    const point = spot?.point ?? center(selected!);
+    const point = spot?.point ?? pickedPoint ?? center(selected!);
     map.setFilter("focus", ["==", "key", selected?.id ?? -1]);
     map.easeTo({
       center: point,
@@ -419,7 +429,7 @@ export default function MapView({
     return () => {
       pin.remove();
     };
-  }, [map, selected, spot, location]);
+  }, [map, selected, spot, pickedPoint, location]);
   return (
     <>
       <div id="map" ref={host}>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigation } from "lucide-react";
+import Directions from "./Directions";
 import { kinds, type Spot } from "./parking";
 import { label } from "./streets";
 import type { Road } from "./activity";
@@ -92,7 +92,6 @@ export default function Prices({
         const { spot, metres, posted, estimate, rate } = row;
         const id = spot.number!;
         const total = posted ?? estimate;
-        const [lng, lat] = spot.point;
         return (
           <div className={"price-row" + (best === row ? " best" : "")} key={id}>
             <div>
@@ -135,19 +134,7 @@ export default function Prices({
                     ? "Estimate"
                     : "Check rate"}
               </small>
-              <a
-                href={
-                  "https://www.google.com/maps/dir/?api=1&destination=" +
-                  lat +
-                  "," +
-                  lng
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={"Navigate to " + spot.name}
-              >
-                <Navigation size={13} /> Navigate
-              </a>
+              <Directions point={spot.point} name={spot.name} compact />
             </div>
           </div>
         );
