@@ -141,13 +141,55 @@ export function historySummary(
       new Date(Date.UTC(2022, 0, 1, 0, first + i * week)).getUTCFullYear(),
     );
   }
-  const confidence =
-    active.size >= 10 && years.size >= 3 && years.has(2025)
-      ? "High"
-      : active.size >= 4 &&
-          years.size >= 2 &&
-          (years.has(2024) || years.has(2025))
-        ? "Medium"
-        : "Low";
+  const confidence = evidenceLevel(active.size, years);
   return { tickets, days, active: active.size, confidence };
+}
+
+function evidenceLevel(days: number, years: Set<number>) {
+  return days >= 10 && years.size >= 3 && years.has(2025)
+    ? "High"
+    : days >= 4 && years.size >= 2 && (years.has(2024) || years.has(2025))
+      ? "Medium"
+      : "Low";
+}
+
+export type BlockHistory = { years: [number, number][]; hours: number[] };
+export type OverallHistory = Record<number, BlockHistory>;
+
+export function overallSummary(block: BlockHistory) {
+  const years = new Set<number>();
+  let tickets = 0,
+    active = 0;
+  block.years.forEach(([count, days], i) => {
+    tickets += count;
+    active += days;
+    if (days) years.add(2022 + i);
+  });
+  return {
+    tickets,
+    active,
+    days: 1461,
+    confidence: evidenceLevel(active, years),
+  };
+}
+
+// Compare distinct nonpayment ticket dates, so one burst of tickets counts
+// only once. Tied blocks always share a level, even at a quintile boundary.
+export function overallTiers(history: OverallHistory) {
+  const eligible: [number, number][] = [];
+  for (const [id, block] of Object.entries(history)) {
+    const { tickets, active } = overallSummary(block);
+    if (tickets >= 30 && block.years[3][0] > 0) eligible.push([+id, active]);
+  }
+  const tiers: Record<number, number> = {};
+  if (!eligible.length) return tiers;
+  eligible.sort((a, b) => a[1] - b[1]);
+  const cuts = levels
+    .slice(1)
+    .map(
+      (_, i) =>
+        eligible[Math.floor(((i + 1) * eligible.length) / levels.length)][1],
+    );
+  for (const [id, days] of eligible) tiers[id] = activityTier(days, cuts);
+  return tiers;
 }

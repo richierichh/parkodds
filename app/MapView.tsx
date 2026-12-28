@@ -313,7 +313,7 @@ export default function MapView({
           const level = levels[tiers[s.road.id]] ?? unknown;
           el.style.setProperty("--pin", level.color);
           el.dataset.tier = String(tiers[s.road.id] ?? -1);
-          el.title += " · Nonpayment activity: " + level.name;
+          el.title += " · Ticketing frequency for unpaid parking: " + level.name;
         }
         el.setAttribute("aria-label", el.title);
         el.setAttribute("aria-pressed", String(s === highlighted));

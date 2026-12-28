@@ -96,7 +96,7 @@ export default function Prices({
         return (
           <div className={"price-row" + (best === row ? " best" : "")} key={id}>
             <div>
-              {best === row && <b className="best-label">Lowest known total</b>}
+              {best === row && <b className="best-label">Cheapest known option</b>}
               {spot.url ? (
                 <a href={spot.url} target="_blank" rel="noopener noreferrer">
                   {spot.name} ↗

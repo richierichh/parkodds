@@ -20,8 +20,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import MapView from "./MapView";
-import { levels, unknown, mapTiers, type PaymentModel } from "./payment";
-import { windowHours, type Road } from "./activity";
+import { levels, unknown, mapTiers, overallTiers, type OverallHistory, type PaymentModel } from "./payment";
+import { type Road } from "./activity";
 import { center, label, distance, search } from "./streets";
 export default function Home() {
   const [city, setCity] = useState<City>("Toronto");
@@ -121,14 +121,24 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
       })
       .catch(() => say("Street data unavailable. Reload to retry."));
   }, []);
-  const hours = useMemo(
-    () => (date && time ? windowHours(date, time, duration) : []),
-    [date, time, duration],
-  );
+  const [overall, setOverall] = useState<OverallHistory | null>();
+  const [timed, setTimed] = useState(false);
+  const showStay = cheap || timed;
+  useEffect(() => {
+    fetch("/nonpayment-overall.json")
+      .then(response => {
+        if (!response.ok) throw Error();
+        return response.json();
+      })
+      .then(setOverall)
+      .catch(() => setOverall(null));
+  }, []);
+  const overallLevels = useMemo(() => overallTiers(overall ?? {}), [overall]);
   const tiers = useMemo(
-    () => mapTiers(model, date, time, duration),
-    [model, date, time, duration],
+    () => (showStay ? mapTiers(model, date, time, duration) : overallLevels),
+    [showStay, overallLevels, model, date, time, duration],
   );
+  const source = showStay ? model : overall;
   const r = roads.find((road) => road.id === id);
   const facility = spot && spot.kind !== "street";
   const street = !facility && r ? r.id : undefined;
@@ -314,9 +324,9 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
         </div>
         <div
           className="legend activity-legend"
-          aria-label="Nonpayment ticket activity"
+          aria-label="Ticketing frequency for unpaid parking"
         >
-          <strong>Nonpayment</strong>
+          <strong>{showStay ? "My stay" : "Historical trends"}</strong>
           {[...levels, unknown].map(({ name, color }) => (
             <span key={name}>
               <i style={{ background: color }} />
@@ -328,7 +338,7 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
       {pickedPoint && !cheap && !spot && !r && (
         <section aria-label="Nearby parking">
           <button className="compare-link" onClick={compare}>
-            Find cheapest nearby <ArrowRight size={17} />
+            Compare nearby parking <ArrowRight size={17} />
           </button>
         </section>
       )}
@@ -376,6 +386,39 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
             </button>
           )}
           {!cheap && facility && <ParkingInfo spot={spot} />}
+          {!cheap && !facility && (
+            <div className="rating-view" role="group" aria-label="Ticketing period">
+              {["Historical trends", "My parking stay"].map((name, i) => (
+                <button
+                  key={name}
+                  aria-pressed={timed === (i === 1)}
+                  onClick={() => {
+                    setTimed(i === 1);
+                    expand(false);
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
+          {!cheap && (
+            <Guide
+              key={street ?? spot?.number}
+              spot={spot}
+              street={street}
+              timed={timed}
+              block={overall?.[street]}
+              tier={tiers[street] ?? -1}
+              status={
+                source === undefined ? "loading" : source ? "ready" : "error"
+              }
+              date={date}
+              time={time}
+              duration={duration}
+            />
+          )}
+          {(cheap || (timed && !facility)) && <>
           <div className="schedule">
             <button
               aria-pressed={!scheduled}
@@ -460,6 +503,7 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
               </select>
             </label>
           </div>
+          </>}
           {cheap ? (
             <Prices
               key={JSON.stringify([
@@ -480,20 +524,8 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
             />
           ) : (
             <>
-              <Guide
-                key={street ?? spot?.number}
-                spot={spot}
-                street={street}
-                tier={tiers[street] ?? -1}
-                status={
-                  model === undefined ? "loading" : model ? "ready" : "error"
-                }
-                date={date}
-                time={time}
-                duration={duration}
-              />
               <button className="compare-link" onClick={compare}>
-                Find cheapest nearby <ArrowRight size={17} />
+                Compare nearby parking <ArrowRight size={17} />
               </button>
               <button
                 className="trends"
@@ -501,13 +533,12 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
                 onClick={() => expand(!expanded)}
               >
                 <ChartNoAxesColumn size={17} />
-                {expanded ? "Hide" : "View"}{" "}
-                {facility ? "property history" : "all violations & method"}
+                Ticket history
               </button>
               {expanded && (
                 <div className="history">
-                  <Frequency road={r} spot={spot} hours={hours} />
-                  {!facility && r && <Insights road={r} />}
+                  <Frequency road={r} spot={spot} block={overall?.[street]} />
+                  <Insights facility={facility} />
                 </div>
               )}
             </>
