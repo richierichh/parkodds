@@ -3,6 +3,7 @@ import Directions from "./Directions";
 import { kinds, type Spot } from "./parking";
 import { label } from "./streets";
 import type { Road } from "./activity";
+import { durationLabel } from "./schedule";
 import { comparePrices } from "./comparePrices";
 import rates from "../public/rates.json";
 
@@ -78,8 +79,8 @@ export default function Prices({
         </label>
       )}
       <p>
-        CAD for {minutes} min · Straight-line walk estimates. Check posted rates
-        and availability.
+        CAD for {durationLabel(minutes)} · Straight-line walk estimates. Check
+        posted rates and availability.
       </p>
       {!best && (
         <p role="status">

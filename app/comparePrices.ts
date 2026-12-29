@@ -23,10 +23,16 @@ export function stayCost(
   const [h, m] = time.split(":").map(Number);
   const entry = h * 60 + m;
   let total = 0;
+  let capped = 0;
   // Bill each started half-hour once. Overnight caps belong to the evening
   // the period began, including arrivals after midnight.
   const spent = new Map<string, number>();
   for (let elapsed = 0; elapsed < minutes; elapsed += 30) {
+    // Restart an "any 12 hr" maximum for each new 12-hour period.
+    if (rate.stayCap != null && elapsed > 0 && elapsed % 720 === 0) {
+      capped += Math.min(total, rate.stayCap);
+      total = 0;
+    }
     const clock = entry + elapsed;
     const local = clock % 1440;
     const day = local >= rate.start && local < rate.end;
@@ -49,7 +55,7 @@ export function stayCost(
     spent.set(period, previous + amount);
     total += amount;
   }
-  return Math.min(total, rate.stayCap ?? Infinity);
+  return capped + Math.min(total, rate.stayCap ?? Infinity);
 }
 
 export function comparePrices(

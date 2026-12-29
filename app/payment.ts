@@ -1,5 +1,6 @@
 type Node = number | [number, number, number, number];
 export type PaymentModel = {
+  maxMinutes: number;
   trees: Node[][];
   cuts: [number, number, number, number];
   profiles: Record<string, Record<string, number[]>>;
@@ -58,7 +59,8 @@ export function stayTier(
   time: string,
   duration: number,
 ) {
-  if (!date || !time) return -1;
+  if (!date || !time || !(duration > 0 && duration <= model.maxMinutes))
+    return -1;
   const year = Math.min(2025, Number(date.slice(0, 4)) - 1);
   const stats = model.profiles[year]?.[street];
   if (stats?.length !== 183) return -1;

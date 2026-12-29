@@ -80,6 +80,8 @@ import {
   levels,
   unknown,
   historySummary,
+  overallSummary,
+  overallTiers,
   mapTiers,
   isGatedGarage,
   stayTier,
@@ -87,6 +89,46 @@ import {
 } from "./app/payment.ts";
 import { readFileSync } from "node:fs";
 const feesModel = JSON.parse(readFileSync("public/payment-model.json", "utf8"));
+const overall = JSON.parse(
+  readFileSync("public/nonpayment-overall.json", "utf8"),
+);
+const overview = overallTiers(overall);
+assert.equal(new Set(Object.values(overview)).size, 5);
+const byDays = new Map();
+for (const [id, block] of Object.entries(overall)) {
+  const { tickets, active } = overallSummary(block);
+  assert.equal(block.hours.length, 24);
+  assert.equal(
+    block.hours.reduce((a, b) => a + b, 0),
+    tickets,
+  );
+  assert.equal(id in overview, tickets >= 30 && block.years[3][0] > 0);
+  if (id in overview) {
+    if (byDays.has(active)) assert.equal(overview[id], byDays.get(active));
+    byDays.set(active, overview[id]);
+  }
+}
+assert.deepEqual(
+  [...byDays.entries()].sort(([a], [b]) => a - b).map(([, n]) => n),
+  [...byDays.values()].sort(),
+);
+assert.equal(overview[10864288], 0);
+assert.deepEqual(overallSummary(overall[10864288]), {
+  tickets: 107,
+  active: 60,
+  days: 1461,
+  confidence: "High",
+});
+assert.equal(feesModel.maxMinutes, 1440);
+assert.equal(stayTier(feesModel, 10864288, "2026-12-26", "23:45", 1441), -1);
+assert.equal(stayTier(feesModel, 10864288, "2026-12-26", "23:45", 0), -1);
+const fullDay = stayFeatures(Array(183).fill(1), "2026-12-26", "23:45", 1440);
+assert.equal(fullDay[6], 1440);
+assert.equal(fullDay[7], 7 * 1440);
+assert.deepEqual(
+  historySummary([1439, 1440, 1441, 2850, 2865], "2026-12-26", "23:45", 1440),
+  { tickets: 4, active: 1, days: 209, confidence: "Low" },
+);
 const profile = Array(183).fill(0);
 profile[167] = 2;
 profile[0] = 1;
@@ -124,6 +166,27 @@ assert.deepEqual(mapTiers(null, "2026-12-24", "13:00", 60), {});
 for (const [id, tier] of Object.entries(daytime)) {
   assert.equal(stayTier(feesModel, +id, "2026-12-24", "13:00", 60), tier);
   assert.ok(stayTier(feesModel, +id, "2026-12-24", "13:00", 120) >= tier);
+}
+import { stayWindow, stayLengths, durationLabel } from "./app/schedule.ts";
+assert.deepEqual(stayWindow("2026-12-31", "20:15", "overnight", 8), {
+  duration: 705,
+  endTime: "08:00",
+  endDate: "2027-01-01",
+});
+assert.deepEqual(stayWindow("2026-12-31", "01:30", "overnight", 8), {
+  duration: 390,
+  endTime: "08:00",
+  endDate: "2026-12-31",
+});
+assert.equal(stayWindow("2026-12-31", "08:00", "overnight", 8).duration, 1440);
+assert.equal(stayWindow("2026-12-31", "23:00", 1440, 8).endTime, "23:00");
+assert.equal(durationLabel(705), "11 hr 45 min");
+assert.ok(stayLengths.includes(300) && stayLengths.includes(1440));
+for (const id of Object.keys(daytime)) {
+  const short = stayTier(feesModel, +id, "2026-12-26", "23:45", 240);
+  const night = stayTier(feesModel, +id, "2026-12-26", "23:45", 495);
+  const full = stayTier(feesModel, +id, "2026-12-26", "23:45", 1440);
+  assert.ok(short >= 0 && short <= night && night <= full && full <= 4);
 }
 const week = 7 * 1440;
 assert.deepEqual(
@@ -165,6 +228,15 @@ for (let chunk = 0; chunk < 32; chunk++) {
   for (const [id, minutes] of Object.entries(shard)) {
     assert.equal(+id % 32, chunk);
     const stats = feesModel.profiles[2025][id];
+    assert.equal(overallSummary(overall[id]).tickets, minutes.length);
+    assert.equal(
+      overallSummary(overall[id]).active,
+      new Set(minutes.map((m) => Math.floor(m / 1440))).size,
+    );
+    assert.deepEqual(overall[id].years[3], [
+      stats.slice(0, 168).reduce((a, b) => a + b, 0),
+      stats[180],
+    ]);
     const latest = minutes.filter((m) => m >= 1096 * 1440);
     assert.equal(
       latest.length,
@@ -254,6 +326,16 @@ assert.equal(
   325,
 );
 import { stayCost } from "./app/comparePrices.ts";
+assert.equal(stayCost(rate, "2026-12-28", "19:00", 780), 1500);
+assert.equal(stayCost(rate, "2026-12-28", "07:00", 1440), 2100);
+const capped = {
+  ...rate,
+  weekday: { ...terms, day: null, night: null },
+  stayCap: 1000,
+};
+assert.equal(stayCost(capped, "2026-12-28", "19:00", 720), 1000);
+assert.equal(stayCost(capped, "2026-12-28", "19:00", 721), 1300);
+assert.equal(stayCost(capped, "2026-12-28", "19:00", 1440), 2000);
 assert.equal(stayCost(rate, "2026-12-26", "12:00", 90), 600);
 assert.equal(stayCost(rate, "2026-12-28", "12:00", 240), 1200);
 assert.equal(stayCost(rate, "2026-12-28", "23:00", 240), 900);
