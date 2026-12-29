@@ -5,3 +5,6 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 public/maplibre-gl-*.mjs
+.vercel/
+.venv/
+__pycache__/

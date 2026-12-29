@@ -1,66 +1,60 @@
 "use client";
-import { clockLabel, localStart, upcoming } from "./schedule";
+import {
+  clockLabel,
+  localStart,
+  upcoming,
+  stayLengths,
+  durationLabel,
+  stayWindow,
+} from "./schedule";
 import MeterCity, { CityPicker, type City } from "./MeterCity";
 import Prices from "./Prices";
+import TravelPreview from "./TravelPreview";
+import Directions from "./Directions";
 import Guide from "./Guide";
 import { parking, kinds, pinLabels, type Kind, type Spot } from "./parking";
 import Frequency, { Capacity } from "./Frequency";
 import Insights from "./Insights";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
-  LocateFixed,
+  Navigation,
   Search,
-  ChevronUp,
-  ChevronDown,
+  ChevronRight,
   X,
-
-  CalendarDays,
-  Clock3,
-  Hourglass,
   ChartNoAxesColumn,
-  ArrowUpRight,
+  ArrowRight,
 } from "lucide-react";
-import MapView, { colors, band } from "./MapView";
-import { analyze, rankConfidence, windowHours, type Road } from "./activity";
+import MapView from "./MapView";
+import {
+  levels,
+  unknown,
+  mapTiers,
+  overallTiers,
+  type OverallHistory,
+  type PaymentModel,
+} from "./payment";
+import type { Road } from "./activity";
 import { center, label, distance, search } from "./streets";
-const levels = ["Lower", "Moderate", "Higher", "No score"];
-function evidenceLabel(
-  road: ReturnType<typeof analyze>[number],
-  hours: ReturnType<typeof windowHours>,
-  coverage?: Record<number, string>,
-) {
-  if (road.estimated)
-    return "Low confidence · Same hours across all days + block history";
-  if (road.score === null) {
-    if (road.total < 120) return "Too little block history";
-    if (road.weightedMatches < 3) return "Too few tickets in this window";
-    return "Too few comparable blocks";
-  }
-  if (!coverage) return "Checking coverage…";
-  const evidence = rankConfidence(road, hours, coverage[road.id]);
-  if (!evidence) return "Confidence unavailable";
-  const { level, years } = evidence;
-  return (
-    level +
-    " confidence" +
-    (years ? ` · Matches in ${years} ${years === 1 ? "year" : "years"}` : "")
-  );
-}
-
 export default function Home() {
   const [city, setCity] = useState<City>("Toronto");
   const picker = <CityPicker city={city} change={setCity} />;
-  return city === "Toronto" ? <Toronto picker={picker} /> :
-    <MeterCity key={city} city={city} picker={picker} />;
+  return city === "Toronto" ? (
+    <Toronto picker={picker} />
+  ) : (
+    <MeterCity key={city} city={city} picker={picker} />
+  );
 }
 
-function Toronto({picker}: {picker: React.ReactNode}) {
-  const [location, locate] = useState<{
+function Toronto({ picker }: { picker: React.ReactNode }) {
+  const [gpsFix, locate] = useState<{
     point: [number, number];
     accuracy: number;
   }>();
+  const [focusGPS, setFocusGPS] = useState(false);
+  const location = focusGPS ? gpsFix : undefined;
+  const [pickedPoint, setPickedPoint] = useState<[number, number]>();
   const [roads, setRoads] = useState<Road[]>([]);
-  const [coverage, setCoverage] = useState<Record<number, string>>();
+  const [model, setModel] = useState<PaymentModel | null>();
   const [spot, setSpot] = useState<Spot>();
   const [visible, toggle] = useState<Record<Kind, boolean>>({
     street: true,
@@ -110,39 +104,72 @@ function Toronto({picker}: {picker: React.ReactNode}) {
       document.removeEventListener("visibilitychange", tick);
     };
   }, []);
-  const [duration, setDuration] = useState(60);
-  const [density, setDensity] = useState(false);
+  const [overall, setOverall] = useState<OverallHistory | null>();
+  const [timed, setTimed] = useState(false);
+  const [length, setLength] = useState<number | "overnight">(60);
+  const [checkout, setCheckout] = useState(8);
+  const { duration, endDate, endTime } = date
+    ? stayWindow(date, time, length, checkout)
+    : { duration: 60, endDate: "", endTime: "" };
   const [cheap, setCheap] = useState(false);
   const [expanded, expand] = useState(false);
+  const showStay = timed || cheap;
   useEffect(() => {
-    fetch("/score-years.json")
-      .then((response) => (response.ok ? response.json() : {}))
-      .then(setCoverage)
-      .catch(() => setCoverage({}));
+    if (!showStay || model !== undefined) return;
+    fetch("/payment-model.json")
+      .then((response) => {
+        if (!response.ok) throw Error();
+        return response.json();
+      })
+      .then((data) => {
+        if (
+          !data.trees?.length ||
+          !data.profiles?.[2025] ||
+          data.cuts?.length !== 4 ||
+          data.maxMinutes !== 1440
+        )
+          throw Error();
+        setModel(data);
+      })
+      .catch(() => setModel(null));
+  }, [showStay, model]);
+  useEffect(() => {
+    fetch("/nonpayment-overall.json")
+      .then((response) => {
+        if (!response.ok) throw Error();
+        return response.json();
+      })
+      .then(setOverall)
+      .catch(() => setOverall(null));
     fetch("/roads.json")
       .then((r) => r.json())
       .then((data: Road[]) => {
         setRoads(data);
         say("");
-        select(
-          data.find((r) => r.id === 10864288)?.id ??
-            data.reduce((a, b) => (a.total > b.total ? a : b)).id,
-        );
       })
       .catch(() => say("Street data unavailable. Reload to retry."));
   }, []);
-  const hours = useMemo(
-    () => (date && time ? windowHours(date, time, duration) : []),
-    [date, time, duration],
+  const overallLevels = useMemo(() => overallTiers(overall ?? {}), [overall]);
+  const tiers = useMemo(
+    () => (showStay ? mapTiers(model, date, time, duration) : overallLevels),
+    [showStay, overallLevels, model, date, time, duration],
   );
-  const results = useMemo(
-    () => (hours.length ? analyze(roads, hours) : []),
-    [roads, hours],
-  );
-  const r = results.find((x) => x.id === id);
-  const selected = roads.find((x) => x.id === id);
+  const source = showStay ? model : overall;
+  const r = roads.find((road) => road.id === id);
+  const destination = spot?.point ?? pickedPoint ?? (r && center(r));
+  const facility = spot && spot.kind !== "street";
+  const street = !facility && r ? r.id : undefined;
+  const compare = () => {
+    setCheap(true);
+    if (pickedPoint) {
+      offer([]);
+      say("");
+    }
+    expand(false);
+  };
   function choose(road: Road) {
-    locate(undefined);
+    setFocusGPS(false);
+    setPickedPoint(undefined);
     setSpot(undefined);
     select(road.id);
     type("");
@@ -151,7 +178,7 @@ function Toronto({picker}: {picker: React.ReactNode}) {
     expand(false);
   }
   function pick(x: number, y: number, accuracy = 0) {
-    locate(undefined);
+    setFocusGPS(false);
     type("");
     offer([]);
     expand(false);
@@ -160,49 +187,72 @@ function Toronto({picker}: {picker: React.ReactNode}) {
       .map((road) => ({ road, d: distance(road, x, y) }))
       .filter((a) => a.d <= Math.max(22, Math.min(accuracy, 70)))
       .sort((a, b) => a.d - b.d);
-    if (nearby.length === 1) return choose(nearby[0].road);
+    if (nearby.length === 1) {
+      choose(nearby[0].road);
+      setPickedPoint([x, y]);
+      return;
+    }
     select(undefined);
+    setPickedPoint([x, y]);
+    if (cheap) {
+      say("");
+      return;
+    }
     offer(nearby.map((x) => x.road));
     say(
       (accuracy ? "GPS ±" + Math.ceil(accuracy) + " m · " : "") +
-        (nearby.length ? "Choose your street" : "No supported street nearby. Try search."),
+        (nearby.length
+          ? "Choose your street"
+          : "No supported street nearby. Try search."),
     );
   }
-  const openSpot = useCallback(
-    (s: Spot) => {
-      locate(undefined);
-      setSpot(s);
-      type("");
-      offer([]);
-      say("");
-      expand(false);
-      let closest = s.road;
-      if (!closest) {
-        let best = 150;
-        for (const road of roads) {
-          const d = distance(road, ...s.point);
-          if (d < best) {
-            best = d;
-            closest = road;
-          }
-        }
-      }
-      select(closest?.id);
-    },
-    [roads],
-  );
-  function gps() {
+  const openSpot = useCallback((s: Spot) => {
+    setFocusGPS(false);
+    setPickedPoint(undefined);
+    setSpot(s);
+    type("");
+    offer([]);
+    say("");
+    expand(false);
+    select(s.road?.id);
+  }, []);
+  function gps(startup?: AbortSignal) {
     if (!navigator.geolocation) return say("GPS unavailable. Try search.");
-    say("Finding your location…");
+    if (!startup) say("Finding your location…");
     navigator.geolocation.getCurrentPosition(
       ({ coords: c }) => {
+        if (startup?.aborted) return;
         pick(c.longitude, c.latitude, c.accuracy);
+        setFocusGPS(true);
         locate({ point: [c.longitude, c.latitude], accuracy: c.accuracy });
       },
-      () => say("Location unavailable. Search or tap a street."),
+      () => {
+        if (!startup) say("Location unavailable. Search or tap a street.");
+      },
       { timeout: 10000, enableHighAccuracy: true },
     );
   }
+  const autoLocate = useEffectEvent((signal: AbortSignal) => gps(signal));
+  useEffect(() => {
+    if (!roads.length || !navigator.geolocation || !navigator.permissions?.query) return;
+    // A delayed GPS fix should never override a search, tap or pan.
+    const controller = new AbortController();
+    const { signal } = controller;
+    const cancel = () => controller.abort();
+    for (const event of ["pointerdown", "keydown", "wheel"])
+      window.addEventListener(event, cancel, { signal, passive: true });
+    navigator.permissions.query({ name: "geolocation" }).then((permission) => {
+      if (signal.aborted) return;
+      const check = () => {
+        if (permission.state === "granted") autoLocate(signal);
+      };
+      permission.addEventListener("change", check, { signal });
+      check();
+    }).catch(() => {
+      // Browsers without geolocation permission queries use the location button.
+    });
+    return cancel;
+  }, [roads.length]);
   useEffect(() => {
     const element = document.querySelector("section");
     const update = () =>
@@ -214,26 +264,35 @@ function Toronto({picker}: {picker: React.ReactNode}) {
     const observer = new ResizeObserver(update);
     if (element) observer.observe(element);
     return () => observer.disconnect();
-  }, [id, spot, !!r, cheap]);
+  }, [id, spot, !!r, cheap, pickedPoint]);
   useEffect(() => {
     const panel = document.querySelector("section");
     if (!panel) return;
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches
       ? "instant"
       : "smooth";
-    panel.scrollTo({ top: expanded ? panel.scrollHeight : 0, behavior });
-  }, [expanded]);
-  const b = band(r?.score ?? null);
+    const trigger = panel.querySelector<HTMLElement>(".trends");
+    const end = panel.querySelector<HTMLElement>(".stay-end");
+    // On short screens keep the checkout time in view as the form grows.
+    let top = 0;
+    if (expanded && trigger) top = trigger.offsetTop - 8;
+    else if (end)
+      top = Math.max(0, end.offsetTop + end.offsetHeight + 14 - panel.clientHeight);
+    panel.scrollTo({ top, behavior });
+  }, [expanded, timed, cheap, !!scheduled, length === "overnight"]);
   return (
     <main>
       <MapView
+        gpsFix={gpsFix}
+        pickedPoint={pickedPoint}
         location={location}
         spots={spots}
         spot={spot}
         openSpot={openSpot}
-        onDensity={setDensity}
-        roads={results}
-        selected={selected}
+        tiers={tiers}
+        showPrices={cheap}
+        roads={roads}
+        selected={facility ? undefined : r}
         pick={pick}
       />
       <header>
@@ -248,9 +307,10 @@ function Toronto({picker}: {picker: React.ReactNode}) {
           <Search size={20} aria-hidden="true" />
           <input
             aria-label="Toronto address"
-            placeholder="Search address or street"
+            placeholder="Search address"
             value={query}
             onKeyDown={(e) => {
+              if (e.key === "Escape") type("");
               if (
                 e.key === "Enter" &&
                 !e.nativeEvent.isComposing &&
@@ -281,9 +341,14 @@ function Toronto({picker}: {picker: React.ReactNode}) {
             aria-pressed={!!location}
             disabled={!roads.length}
             aria-label="Find my location"
-            onClick={gps}
+            onClick={() => gps()}
           >
-            <LocateFixed />
+            <Navigation
+              size={20}
+              fill="currentColor"
+              strokeWidth={1.7}
+              aria-hidden="true"
+            />
           </button>
         </div>
         {(message || query || choices.length > 0) && (
@@ -291,7 +356,11 @@ function Toronto({picker}: {picker: React.ReactNode}) {
             {message ||
               (query && !choices.length ? "No matching street range" : "")}
             {choices.map((c) => (
-              <button key={c.id} onClick={() => choose(c)}>
+              <button key={c.id} onClick={() => {
+                const point = !query ? pickedPoint : undefined;
+                choose(c);
+                if (point) setPickedPoint(point);
+              }}>
                 {label(c)}
               </button>
             ))}
@@ -306,7 +375,11 @@ function Toronto({picker}: {picker: React.ReactNode}) {
               aria-pressed={visible[k]}
               onClick={() => {
                 toggle({ ...visible, [k]: !visible[k] });
-                if (spot?.kind === k) setSpot(undefined);
+                if (spot?.kind === k) {
+                  if (spot.kind !== "street" && cheap)
+                    setPickedPoint(spot.point);
+                  setSpot(undefined);
+                }
               }}
             >
               <span aria-hidden="true" className={"badge pin " + k}>
@@ -316,24 +389,34 @@ function Toronto({picker}: {picker: React.ReactNode}) {
             </button>
           ))}
         </div>
-        <div className="legend">
-          <strong>{density ? "Ticket density" : "Ticket rank"}</strong>
-          {density
-            ? "Zoom in for parking pins"
-            : levels.map((l, i) => (
-                <span key={l}>
-                  <i style={{ background: colors[i] }} />
-                  {l}
-                </span>
-              ))}
+        <div
+          className="legend activity-legend"
+          aria-label="Ticketing frequency for unpaid parking"
+        >
+          <strong>{showStay ? "My stay" : "Historical trends"}</strong>
+          {[...levels, unknown].map(({ name, color }) => (
+            <span key={name}>
+              <i style={{ background: color }} />
+              {name}
+            </span>
+          ))}
         </div>
       </nav>
-      {(spot || r) && (
+      {pickedPoint && !cheap && !spot && !r && (
+        <section aria-label="Nearby parking">
+          <TravelPreview fix={gpsFix} destination={pickedPoint} onFix={locate} />
+          <Directions point={pickedPoint} name="selected point" />
+          <button className="compare-link" onClick={compare}>
+            Compare nearby parking <ArrowRight size={17} />
+          </button>
+        </section>
+      )}
+      {(spot || r || (pickedPoint && cheap)) && (
         <section
           key={JSON.stringify([cheap, spot?.number, id])}
           aria-label="Parking details"
         >
-          <div className="modes" role="group" aria-label="Parking mode">
+          <div className="modes segment" role="group" aria-label="Parking mode">
             <button
               aria-pressed={!cheap}
               onClick={() => {
@@ -343,193 +426,217 @@ function Toronto({picker}: {picker: React.ReactNode}) {
             >
               Gamble
             </button>
-            <button
-              aria-pressed={cheap}
-              onClick={() => {
-                setCheap(true);
-                expand(false);
-              }}
-            >
+            <button aria-pressed={cheap} onClick={compare}>
               Cheapest
             </button>
           </div>
-          {cheap || !r ? (
-            <strong>{spot?.name ?? label(r!)}</strong>
-          ) : (
-            <button
-              className="title"
-              onClick={() => expand(!expanded)}
-              aria-expanded={expanded}
-            >
-              <strong>
-                {spot?.name ?? label(r)}
-                {location && (
-                  <small> GPS ±{Math.ceil(location.accuracy)} m</small>
-                )}
-              </strong>
-              {expanded ? <ChevronDown /> : <ChevronUp />}
-            </button>
+          <h1 className="title">
+            {spot?.name ??
+              (r
+                ? label(r)
+                : location
+                  ? "Near my location"
+                  : "Near selected point")}
+            {location && <small>GPS ±{Math.ceil(location.accuracy)} m</small>}
+          </h1>
+          {!cheap && facility && <ParkingInfo spot={spot} />}
+          {!cheap && !facility && (
+            <div className="rating-view" role="group" aria-label="Ticketing period">
+              {["Historical trends", "My parking stay"].map((name, i) => (
+                <button
+                  key={name}
+                  aria-pressed={timed === (i === 1)}
+                  onClick={() => {
+                    setTimed(i === 1);
+                    expand(false);
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
           )}
-          {!cheap && spot && <ParkingInfo spot={spot} />}
-          <div className="schedule">
-            <button
-              aria-pressed={!scheduled}
-              onClick={() => setScheduled(undefined)}
-            >
-              <Clock3 size={15} /> Now · {clockLabel(localStart(now).time)}
-            </button>
-            <button
-              aria-pressed={!!scheduled}
-              onClick={() => {
-                if (!scheduled)
-                  setScheduled(
-                    localStart((Math.floor(now / 900000) + 1) * 900000),
-                  );
-              }}
-            >
-              <CalendarDays size={15} /> Schedule for later
-            </button>
-          </div>
-          <div className={scheduled ? "fields" : "fields immediate"}>
-            {scheduled && days && (
-              <>
+          {!cheap && (
+            <Guide
+              key={street ?? spot?.number}
+              spot={spot}
+              street={street}
+              timed={timed}
+              block={overall?.[street]}
+              tier={tiers[street] ?? -1}
+              status={
+                source === undefined ? "loading" : source ? "ready" : "error"
+              }
+              date={date}
+              time={time}
+              duration={duration}
+            />
+          )}
+          {(cheap || (timed && !facility)) && (
+            <>
+              <div className="schedule" role="group" aria-label="Arrival">
+                <button
+                  aria-pressed={!scheduled}
+                  onClick={() => setScheduled(undefined)}
+                >
+                  Now · {clockLabel(localStart(now).time)}
+                </button>
+                <button
+                  aria-pressed={!!scheduled}
+                  onClick={() => {
+                    if (!scheduled)
+                      setScheduled(
+                        localStart((Math.floor(now / 900000) + 1) * 900000),
+                      );
+                  }}
+                >
+                  Schedule for later
+                </button>
+              </div>
+              <div className={scheduled ? "fields" : "fields immediate"}>
+                {scheduled && days && (
+                  <>
+                    <label>
+                      <span>Date</span>
+                      <select
+                        value={date}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          const options = days.get(next)!;
+                          setScheduled({
+                            date: next,
+                            time: options.includes(time) ? time : options[0],
+                          });
+                        }}
+                      >
+                        {Array.from(days.keys(), (day) => (
+                          <option key={day} value={day}>
+                            {new Date(day + "T12:00Z").toLocaleDateString(
+                              "en-US",
+                              {
+                                weekday: "short",
+                                month: "short",
+                                day: "numeric",
+                                timeZone: "UTC",
+                              },
+                            )}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Start</span>
+                      <select
+                        value={time}
+                        onChange={(e) =>
+                          setScheduled({ date, time: e.target.value })
+                        }
+                      >
+                        {days.get(date)?.map((t) => (
+                          <option key={t} value={t}>
+                            {clockLabel(t)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                )}
                 <label>
-                  <span>
-                    <CalendarDays size={14} /> Date
-                  </span>
+                  <span>Duration</span>
                   <select
-                    value={date}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      const options = days.get(next)!;
-                      setScheduled({
-                        date: next,
-                        time: options.includes(time) ? time : options[0],
-                      });
-                    }}
-                  >
-                    {Array.from(days.keys(), (day) => (
-                      <option key={day} value={day}>
-                        {new Date(day + "T12:00Z").toLocaleDateString("en-US", {
-                          weekday: "short",
-                          month: "short",
-                          day: "numeric",
-                          timeZone: "UTC",
-                        })}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <span>
-                    <Clock3 size={14} /> Start
-                  </span>
-                  <select
-                    value={time}
+                    value={length}
                     onChange={(e) =>
-                      setScheduled({ date, time: e.target.value })
+                      setLength(
+                        e.target.value === "overnight"
+                          ? "overnight"
+                          : +e.target.value,
+                      )
                     }
                   >
-                    {days.get(date)?.map((t) => (
-                      <option key={t} value={t}>
-                        {clockLabel(t)}
+                    <option value="overnight">Overnight</option>
+                    {stayLengths.map((m) => (
+                      <option key={m} value={m}>
+                        {durationLabel(m)}
                       </option>
                     ))}
                   </select>
                 </label>
-              </>
-            )}
-            <label>
-              <span>
-                <Hourglass size={14} /> Stay
-              </span>
-              <select
-                value={duration}
-                onChange={(e) => setDuration(+e.target.value)}
-              >
-                {[30, 60, 90, 120, 180, 240].map((m) => (
-                  <option key={m} value={m}>
-                    {m % 60 ? m + " min" : m / 60 + " hr"}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+              </div>
+              {endDate && (
+                <div className="stay-end">
+                  {length === "overnight" ? (
+                    <label>
+                      Leave at
+                      <select
+                        value={checkout}
+                        onChange={(e) => setCheckout(+e.target.value)}
+                      >
+                        {[6, 7, 8, 9, 10, 11, 12].map((h) => (
+                          <option key={h} value={h}>
+                            {clockLabel(h + ":00")}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <span>
+                      Until {clockLabel(endTime)}
+                      {endDate !== date ? " next day" : ""}
+                    </span>
+                  )}
+                  {length === "overnight" && (
+                    <span>
+                      {endDate === date ? "Same day" : "Next day"} ·{" "}
+                      {durationLabel(duration)}
+                    </span>
+                  )}
+                </div>
+              )}
+            </>
+          )}
           {cheap ? (
             <Prices
-              key={JSON.stringify([date, time, duration, location?.point])}
-              spots={spots}
-              origin={location?.point ?? spot?.point ?? center(r!)}
+              key={JSON.stringify([
+                date,
+                time,
+                duration,
+                location?.point,
+                pickedPoint,
+              ])}
+              spots={inventory}
+              street={street !== undefined ? r : undefined}
+              origin={
+                location?.point ?? spot?.point ?? pickedPoint ?? center(r!)
+              }
               date={date}
               time={time}
               minutes={duration}
             />
           ) : (
             <>
-              {!r ? (
-                <p>No nearby street score available.</p>
-              ) : (
-                <>
-                  {spot && spot.kind !== "street" && (
-                    <div className="nearby">
-                      Nearby street score only · {label(r)}
-                    </div>
-                  )}
-                  <article className={"score level-" + b}>
-                    <b>
-                      {r.score ?? "—"}
-                      <small>/100</small>
-                    </b>
-                    <div>
-                      <strong>
-                        {r.score === null
-                          ? "Insufficient data"
-                          : levels[b] + " activity"}
-                      </strong>
-                      <br />
-                      {r.estimated ? "Estimated rank" : "All violations"} ·
-                      2022–25
-                      <br />
-                      {evidenceLabel(r, hours, coverage)}
-                    </div>
-                  </article>
-                  <p className="rules">
-                    <span>Historical rank only. Follow posted signs.</span>{" "}
-                    <a href="https://www.toronto.ca/services-payments/streets-parking-transportation/parking/">
-                      City rules <ArrowUpRight size={14} />
-                    </a>
-                  </p>
-                </>
-              )}
-              <Guide
-                key={JSON.stringify([
-                  spot?.kind,
-                  spot?.number,
-                  r?.id,
-                  date,
-                  time,
-                  duration,
-                ])}
-                spot={spot}
-                street={r?.id}
-                date={date}
-                time={time}
-                duration={duration}
+              <TravelPreview fix={gpsFix} destination={destination!} onFix={locate} />
+              <Directions
+                point={destination!}
+                name={spot?.name ?? (pickedPoint ? "selected point" : label(r!))}
               />
-              <Frequency road={r} spot={spot} hours={hours} />
-              {r && (
-                <>
-                  {expanded && <Insights road={r} />}
-                  <button
-                    className="trends"
-                    aria-expanded={expanded}
-                    onClick={() => expand(!expanded)}
-                  >
-                    <ChartNoAxesColumn size={17} />
-                    {expanded ? "Hide ticket trends" : "View ticket trends"}
-                  </button>
-                </>
+              <button
+                className="trends disclosure"
+                aria-expanded={expanded}
+                onClick={() => expand(!expanded)}
+              >
+                <ChartNoAxesColumn aria-hidden="true" />
+                Ticket history
+                <ChevronRight aria-hidden="true" />
+              </button>
+              {expanded && (
+                <div className="history">
+                  <Frequency road={r} spot={spot} block={overall?.[street]} />
+                  <Insights facility={facility} />
+                </div>
               )}
+              <button className="compare-link" onClick={compare}>
+                Compare nearby parking <ArrowRight size={18} aria-hidden="true" />
+              </button>
             </>
           )}
         </section>
@@ -539,13 +646,6 @@ function Toronto({picker}: {picker: React.ReactNode}) {
 }
 
 function ParkingInfo({ spot }: { spot: Spot }) {
-  if (spot.kind === "street")
-    return (
-      <div className="spot-info">
-        Street parking · {spot.count?.toLocaleString()} machine{" "}
-        {spot.count === 1 ? "ticket" : "tickets"} · 2022–25
-      </div>
-    );
   return (
     <div className="spot-info">
       <a href={spot.url} target="_blank" rel="noopener noreferrer">

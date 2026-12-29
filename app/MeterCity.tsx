@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Map, NavigationControl, setWorkerUrl } from "maplibre-gl";
-import { Search, LocateFixed, X } from "lucide-react";
+import { Search, Navigation, ChevronDown, X } from "lucide-react";
 import { rank } from "./activity";
-import { colors, band } from "./MapView";
+const colors = ["#219476", "#d58a2b", "#dd6050", "#b2bfcd"];
+const band = (n: number | null) =>
+  n === null ? 3 : n < 34 ? 0 : n < 67 ? 1 : 2;
 
 const cities = {
   "New York": {
@@ -30,16 +32,20 @@ export function CityPicker({
   change: (city: City) => void;
 }) {
   return (
-    <select
-      className="city"
-      aria-label="City"
-      value={city}
-      onChange={(e) => change(e.target.value as City)}
-    >
-      {["Toronto", ...Object.keys(cities)].map((name) => (
-        <option key={name}>{name}</option>
-      ))}
-    </select>
+    <label className="city-picker">
+      <span aria-hidden="true">{city}</span>
+      <ChevronDown size={14} aria-hidden="true" />
+      <select
+        className="city"
+        aria-label="City"
+        value={city}
+        onChange={(e) => change(e.target.value as City)}
+      >
+        {["Toronto", ...Object.keys(cities)].map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -237,8 +243,11 @@ export default function MeterCity({
       if (!terms.every((t) => searchIndex[i].includes(t))) continue;
       const meter = data.meters[i];
       const street = normalize(meter[6].split(" / ").at(-1)!);
-      if (street.startsWith(input) || meter[4] === input ||
-          normalize(meter[2].split(" · ")[0]).startsWith(input)) {
+      if (
+        street.startsWith(input) ||
+        meter[4] === input ||
+        normalize(meter[2].split(" · ")[0]).startsWith(input)
+      ) {
         matches.push(i);
       } else if (secondary.length < 8) secondary.push(i);
     }
@@ -288,7 +297,7 @@ export default function MeterCity({
           <Search size={20} />
           <input
             aria-label="Street or meter number"
-            placeholder="Street or meter number"
+            placeholder="Street or meter"
             value={query}
             onChange={(e) => type(e.target.value)}
             onKeyDown={(e) => {
@@ -297,7 +306,12 @@ export default function MeterCity({
             }}
           />
           <button aria-label="Nearest meter" disabled={!data} onClick={locate}>
-            <LocateFixed size={19} />
+            <Navigation
+              size={20}
+              fill="currentColor"
+              strokeWidth={1.7}
+              aria-hidden="true"
+            />
           </button>
         </div>
         {query.trim() && data ? (

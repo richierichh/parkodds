@@ -1,66 +1,42 @@
-import type { Road } from "./activity";
-export default function Insights({
-  road: r,
-}: {
-  road: Road & { matches: number };
-}) {
-  const hours = Array.from({ length: 24 }, (_, h) =>
-    Array.from({ length: 7 }, (_, d) => r.counts[d * 24 + h] || 0).reduce(
-      (a, b) => a + b,
-    ),
-  );
+export default function Insights({ facility }: { facility?: boolean }) {
   return (
     <footer>
-      <strong>{r.matches} matched tickets in overlapping weekday hours</strong>
-      <p>
-        Jan 2022 – Dec 2025 · {r.total.toLocaleString()} total on this block
-      </p>
-      {r.total > 0 && (
-        <>
-          <strong>Tickets by hour · all days</strong>
-          <div className="chart">
-            {hours.map((n, h) => (
-              <div
-                key={h}
-                title={h + ":00 · " + n}
-                style={{ height: (100 * n) / Math.max(...hours) + "%" }}
-              />
-            ))}
-          </div>
-          <div className="axis">
-            <span>12 am</span>
-            <span>6 am</span>
-            <span>Noon</span>
-            <span>6 pm</span>
-          </div>
-          <p>Most common violation · {r.top}</p>
-        </>
-      )}
       <details>
-        <summary>Method, sources & privacy</summary>
-        <p>
-          We rank Toronto blocks with at least 120 tickets overall and 3 in the
-          selected weekday and time window. Partial hours count proportionally.
-          At least 100 blocks must qualify. Ties share the middle rank. Red
-          means the block ranks 67 or higher among those blocks. The rank does
-          not estimate your chance of a ticket.
-        </p>
-        <p>
-          Confidence describes the history behind the street rank. Medium
-          requires 10 weighted tickets and matches in at least 2 years,
-          including 2024 or 2025. High requires 20 and at least 3 years,
-          including 2025. Other scored blocks show Low. We count years only for
-          hours overlapping the stay by at least 15 minutes. These rules do not
-          measure prediction accuracy.
-        </p>
-        <p>
-          Street ranges approximate both curbs. Normalized street names and
-          unique ranges matched 92.2% of filtered records. Accuracy is
-          unaudited. GPS stays on this device. Municipal property tickets are
-          counted separately at unique Green P addresses. An address match
-          cannot identify the exact stall or establish that a ticket was issued
-          inside a garage.
-        </p>
+        <summary>How it works &amp; sources</summary>
+        {facility ? (
+          <p>
+            Municipal property tickets match a Green P address. They cannot
+            identify a stall, garage level or reason for the ticket.
+          </p>
+        ) : (
+          <>
+            <p>
+              Historical trends compares blocks by how many days had at least
+              one ticket for unpaid parking in 2022–25. The five levels group blocks into fifths. A
+              block needs at least 30 tickets of this kind, including one in
+              2025.
+            </p>
+            <p>
+              My parking stay estimates ticketing frequency for your stay
+              using the month, weekday, start time, duration and 2025 ticket
+              history. It requires 30 tickets for unpaid parking in 2025. Levels use a
+              common reference of short daytime stays. A gray block has
+              insufficient data.
+            </p>
+            <p>
+              Comparable days match your weekday, start time and stay length.
+              Overnight stays count once on the arrival date. Hours use Toronto
+              wall time. The table and chart always cover all hours.
+            </p>
+            <p>
+              Data reliability reflects how much ticket history we have. Medium needs four
+              ticketing days in at least two years including 2024 or 2025. High
+              needs ten days across at least three years including 2025. Other
+              rated blocks show low. We don’t observe patrols or unpaid stays.
+              Check signs for fees and overnight restrictions.
+            </p>
+          </>
+        )}
         <a href="https://open.toronto.ca/open-data-licence/">
           Contains information licensed under the Open Government Licence –
           Toronto

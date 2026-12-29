@@ -1,16 +1,22 @@
 import { useState } from "react";
-import type { Spot } from "./parking";
+import Directions from "./Directions";
+import { kinds, type Spot } from "./parking";
+import { label } from "./streets";
+import type { Road } from "./activity";
+import { durationLabel } from "./schedule";
 import { comparePrices } from "./comparePrices";
 import rates from "../public/rates.json";
 
 export default function Prices({
   spots,
+  street,
   origin,
   date,
   time,
   minutes,
 }: {
   spots: Spot[];
+  street?: Road;
   origin: [number, number];
   date: string;
   time: string;
@@ -18,8 +24,17 @@ export default function Prices({
 }) {
   const [radius, setRadius] = useState(1000);
   const [quotes, setQuotes] = useState<Record<string, string>>({});
+  const options = spots.filter((s) => s.kind !== "street");
+  const streetId = "street-" + street?.id;
+  if (street && quotes[streetId])
+    options.push({
+      kind: "street",
+      name: label(street),
+      number: streetId,
+      point: origin,
+    });
   const rows = comparePrices(
-    spots,
+    options,
     origin,
     minutes,
     rates,
@@ -28,11 +43,24 @@ export default function Prices({
     date,
     time,
   );
-  const best = rows.find((row) => row.posted !== null);
+  const best = rows.find((row) => row.posted !== null || row.estimate !== null);
+  function input(id: string, name: string) {
+    return (
+      <input
+        aria-label={"Stay total for " + name}
+        inputMode="decimal"
+        pattern="[0-9]+([.][0-9]{0,2})?"
+        maxLength={8}
+        placeholder="$ Total"
+        value={quotes[id] ?? ""}
+        onChange={(e) => setQuotes({ ...quotes, [id]: e.target.value })}
+      />
+    );
+  }
   return (
     <div className="prices">
       <label>
-        Green P lots & garages
+        Nearby Green P lots &amp; garages
         <select
           aria-label="Search radius"
           value={radius}
@@ -45,36 +73,42 @@ export default function Prices({
           ))}
         </select>
       </label>
-      <p>
-        Estimates include day and night caps and weekend rates. Check signs for
-        holidays, events and restrictions. Distances are straight-line.
-      </p>
-      <p>
-        Check each location and enter the full stay price in CAD. Entered prices
-        rank first and reset when you change the stay or destination.
-      </p>
-      {best && (
-        <strong role="status">
-          Lowest entered total · ${(best.posted! / 100).toFixed(2)} at{" "}
-          {best.spot.name}
-        </strong>
+      {street && (
+        <label>
+          Compare posted street total (CAD){input(streetId, label(street))}
+        </label>
       )}
-      {!rows.length && (
-        <p>No matches. Increase the radius or enable lots and garages.</p>
+      <p>
+        CAD for {durationLabel(minutes)} · Straight-line walk estimates. Check
+        posted rates and availability.
+      </p>
+      {!best && (
+        <p role="status">
+          {rows.length
+            ? "No current estimates. Enter a posted total to compare."
+            : "No matches. Try a larger radius."}
+        </p>
       )}
-      {rows.map(({ spot, metres, estimate, rate }) => {
+      {rows.map((row) => {
+        const { spot, metres, posted, estimate, rate } = row;
         const id = spot.number!;
+        const total = posted ?? estimate;
         return (
-          <div className="price-row" key={id}>
+          <div className={"price-row" + (best === row ? " best" : "")} key={id}>
             <div>
-              <a href={spot.url} target="_blank" rel="noopener noreferrer">
-                {spot.name} ↗
-              </a>
+              {best === row && <b className="best-label">Cheapest known option</b>}
+              {spot.url ? (
+                <a href={spot.url} target="_blank" rel="noopener noreferrer">
+                  {spot.name} ↗
+                </a>
+              ) : (
+                <b>{spot.name}</b>
+              )}
               <small>
-                {Math.round(metres)} m ·{" "}
-                {estimate === null
-                  ? "Rate unknown"
-                  : "Est. $" + (estimate / 100).toFixed(2)}
+                {kinds[spot.kind]} · {Math.round(metres)} m ·{" "}
+                {metres < 40
+                  ? "At destination"
+                  : "~" + Math.ceil(metres / 80) + " min walk"}
               </small>
               {rate && (
                 <small>
@@ -83,19 +117,26 @@ export default function Prices({
                   {rate.event ? " · Event rates may apply" : ""}
                 </small>
               )}
+              {spot.kind !== "street" && (
+                <details>
+                  <summary>Enter posted total</summary>
+                  {input(id, spot.name)}
+                </details>
+              )}
             </div>
-            <input
-              aria-label={"Stay total for " + spot.name}
-              inputMode="decimal"
-              placeholder="$ Total"
-              maxLength={8}
-              value={quotes[id] ?? ""}
-              onChange={(e) => {
-                const value = e.target.value;
-                if (/^\d*(\.\d{0,2})?$/.test(value))
-                  setQuotes({ ...quotes, [id]: value });
-              }}
-            />
+            <div className="price-actions">
+              <b>
+                {total === null ? "Unknown" : "$" + (total / 100).toFixed(2)}
+              </b>
+              <small>
+                {posted !== null
+                  ? "Entered"
+                  : estimate !== null
+                    ? "Estimate"
+                    : "Check rate"}
+              </small>
+              <Directions point={spot.point} name={spot.name} compact />
+            </div>
           </div>
         );
       })}

@@ -8,32 +8,36 @@ import {
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { kinds, pinLabels, type Spot } from "./parking";
-import { isGatedGarage } from "./payment";
+import { isGatedGarage, levels, unknown } from "./payment";
 import { admit, monitor } from "./admission";
 import { center } from "./streets";
 import type { Road } from "./activity";
 
-export const colors = ["#219476", "#d58a2b", "#dd6050", "#b2bfcd"];
-export const band = (n: number | null) =>
-  n === null ? 3 : n < 34 ? 0 : n < 67 ? 1 : 2;
+const dundasSquare: [number, number] = [-79.3802, 43.6561];
 
 export default function MapView({
   location,
+  gpsFix,
+  pickedPoint,
   spots,
   spot,
   openSpot,
   roads,
   selected,
   pick,
-  onDensity,
+  tiers,
+  showPrices,
 }: {
+  gpsFix?: { point: [number, number]; accuracy: number };
+  pickedPoint?: Spot["point"];
   location?: { point: [number, number]; accuracy: number };
   spots: Spot[];
   spot?: Spot;
   openSpot: (s: Spot) => void;
-  roads: (Road & { matches: number; score: number | null })[];
+  roads: Road[];
   selected?: Road;
-  onDensity: (low: boolean) => void;
+  tiers: Record<number, number>;
+  showPrices: boolean;
   pick: (x: number, y: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -67,7 +71,6 @@ export default function MapView({
       tilt(false);
       disable(true);
     };
-    const preview = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
     async function mount() {
       const lease = fallback
         ? undefined
@@ -91,7 +94,7 @@ export default function MapView({
                 show3dObjects: true,
               },
             },
-            center: [-79.391, 43.649],
+            center: dundasSquare,
             zoom: 15,
             pitch: innerWidth > 760 ? 46 : 30,
             minZoom: 10,
@@ -111,9 +114,9 @@ export default function MapView({
           setWorkerUrl("/maplibre-gl-worker.mjs");
           m = new Map({
             container: host.current!,
-            center: [-79.391, 43.649],
+            center: dundasSquare,
             zoom: 15,
-            pitch: preview ? 48 : 0,
+            pitch: 48,
             minZoom: 10,
             maxZoom: 18,
             style: {
@@ -123,7 +126,7 @@ export default function MapView({
                 {
                   id: "base",
                   type: "background",
-                  paint: { "background-color": "#e8eef3" },
+                  paint: { "background-color": "#e2e8ed" },
                 },
               ],
             },
@@ -137,7 +140,7 @@ export default function MapView({
         current.on("pitchend", () => {
           const pitched = current.getPitch() > 1;
           tilt(pitched);
-          if (!lease && preview && current.getLayer("buildings")) {
+          if (!lease && current.getLayer("buildings")) {
             current.setLayoutProperty("buildings", "visibility", pitched ? "visible" : "none");
           }
         });
@@ -146,8 +149,8 @@ export default function MapView({
           if (released) return;
           const m = current;
           clearTimeout(timeout);
-          setImmersive(!!lease || preview);
-          if (!lease && preview) {
+          setImmersive(true);
+          if (!lease) {
             m.addSource("openmaptiles", {
               type: "vector",
               url: "https://tiles.openfreemap.org/planet",
@@ -160,8 +163,8 @@ export default function MapView({
               type: "fill-extrusion",
               minzoom: 14,
               paint: {
-                "fill-extrusion-color": "#596675",
-                "fill-extrusion-opacity": 0.68,
+                "fill-extrusion-color": "#a0acb9",
+                "fill-extrusion-opacity": 0.62,
                 "fill-extrusion-height": ["coalesce", ["get", "render_height"], 5],
                 "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
               },
@@ -172,51 +175,6 @@ export default function MapView({
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
           });
-          m.addSource("density", {
-            type: "geojson",
-            data: { type: "FeatureCollection", features: [] },
-          });
-          m.addLayer({
-            id: "density",
-            type: "heatmap",
-            source: "density",
-            maxzoom: 13,
-            paint: {
-              "heatmap-weight": [
-                "interpolate",
-                ["linear"],
-                ["get", "count"],
-                0,
-                0,
-                25,
-                1,
-              ],
-              "heatmap-radius": 22,
-              "heatmap-opacity": [
-                "interpolate",
-                ["linear"],
-                ["zoom"],
-                12,
-                0.8,
-                13,
-                0,
-              ],
-              "heatmap-color": [
-                "interpolate",
-                ["linear"],
-                ["heatmap-density"],
-                0,
-                "transparent",
-                0.2,
-                colors[0],
-                0.5,
-                colors[1],
-                1,
-                colors[2],
-              ],
-            },
-          });
-          m.on("zoom", () => onDensity(m.getZoom() < 13));
           if (!lease)
             m.addLayer({
               id: "curb",
@@ -245,7 +203,7 @@ export default function MapView({
             source: "streets",
             layout: { "line-cap": "round" },
             paint: {
-              "line-color": ["step", ["zoom"], colors[3], 13, ["get", "color"]],
+              "line-color": ["get", "color"],
               "line-width": [
                 "interpolate",
                 ["linear"],
@@ -302,25 +260,15 @@ export default function MapView({
   useEffect(() => {
     if (!map) return;
     const source = map.getSource("streets") as GeoJSONSource;
-    (map.getSource("density") as GeoJSONSource).setData({
-      type: "FeatureCollection",
-      features: roads
-        .filter((r) => r.score !== null)
-        .map((r) => ({
-          type: "Feature",
-          geometry: { type: "Point", coordinates: center(r) },
-          properties: { count: r.matches },
-        })),
-    });
     source.setData({
       type: "FeatureCollection",
       features: roads.map((r) => ({
         type: "Feature",
         geometry: { type: "LineString", coordinates: r.path },
-        properties: { name: r.name, key: r.id, color: colors[band(r.score)] },
+        properties: { name: r.name, key: r.id, color: (levels[tiers[r.id]] ?? unknown).color },
       })),
     });
-  }, [map, roads]);
+  }, [map, roads, tiers]);
   useEffect(() => {
     if (!map) return;
     const pins: Marker[] = [];
@@ -335,7 +283,7 @@ export default function MapView({
       if (map!.getZoom() < 13) return;
       const bounds = map!.getBounds();
       const zoom = map!.getZoom();
-      const gap = zoom >= 17.5 ? 0 : zoom < 15 ? 64 : zoom < 16.5 ? 50 : 42;
+      const gap = zoom >= 17.5 ? 0 : zoom < 15 ? 78 : zoom < 16.5 ? 64 : 46;
       const placed: { x: number; y: number }[] = [];
       for (const s of ordered) {
         if (!bounds.contains(s.point)) continue;
@@ -368,6 +316,12 @@ export default function MapView({
         const gated = isGatedGarage(s);
         el.title =
           kinds[s.kind] + " · " + s.name + (gated ? " · Gated, payment required" : "");
+        if (s.road) {
+          const level = levels[tiers[s.road.id]] ?? unknown;
+          el.style.setProperty("--pin", level.color);
+          el.dataset.tier = String(tiers[s.road.id] ?? -1);
+          el.title += " · Ticketing frequency for unpaid parking: " + level.name;
+        }
         el.setAttribute("aria-label", el.title);
         el.setAttribute("aria-pressed", String(s === highlighted));
         const pin = document.createElement("span");
@@ -400,28 +354,58 @@ export default function MapView({
       map.off("resize", refresh);
       pins.forEach((p) => p.remove());
     };
-  }, [map, spots, spot, selected, openSpot]);
+  }, [map, spots, spot, selected, openSpot, tiers]);
+  // Keep a focused pin above the attribution when the stay controls expand.
+  // Leave a manually moved map alone and skip the full-height data panel.
+  useEffect(() => {
+    const sheet = document.querySelector("section");
+    const point = location?.point ?? spot?.point ?? pickedPoint ?? (selected && center(selected));
+    if (!map || !sheet || !point || innerWidth > 760) return;
+    const observer = new ResizeObserver(() => {
+      if (innerWidth > 760 || map.isMoving()) return;
+      const top = sheet.getBoundingClientRect().top;
+      const pin = map.project(point);
+      if (top < 240 || pin.y < top - 52 || pin.y > top + 120 ||
+          Math.abs(pin.x - innerWidth / 2) > 40) return;
+      map.easeTo({
+        center: point,
+        offset: [0, Math.min(top - 52, (top + 170) / 2) - innerHeight / 2],
+        duration: 200,
+      });
+    });
+    observer.observe(sheet);
+    return () => observer.disconnect();
+  }, [map, selected, spot, pickedPoint, location, showPrices]);
+  // Keep the last GPS fix independent of the destination and camera.
+  useEffect(() => {
+    if (!map || !gpsFix) return;
+    const dot = document.createElement("div");
+    dot.className = "gps";
+    dot.setAttribute("aria-label", "Last known location");
+    dot.innerHTML = "<div></div>";
+    const position = new marker.current({ element: dot })
+      .setLngLat(gpsFix.point)
+      .addTo(map);
+    const radius = () => {
+      const metresPerPixel =
+        (78271.52 * Math.cos((gpsFix.point[1] * Math.PI) / 180)) /
+        Math.pow(2, map.getZoom());
+      dot.style.setProperty(
+        "--size",
+        Math.min(2000, (2 * gpsFix.accuracy) / metresPerPixel) + "px",
+      );
+    };
+    radius();
+    map.on("zoom", radius);
+    return () => {
+      map.off("zoom", radius);
+      position.remove();
+    };
+  }, [map, gpsFix]);
   useEffect(() => {
     if (!map) return;
     if (location) {
       map.setFilter("focus", ["==", "key", selected?.id ?? -1]);
-      const dot = document.createElement("div");
-      dot.className = "gps";
-      dot.innerHTML = "<div></div>";
-      const position = new marker.current({ element: dot })
-        .setLngLat(location.point)
-        .addTo(map);
-      const radius = () => {
-        const metresPerPixel =
-          (78271.52 * Math.cos((location.point[1] * Math.PI) / 180)) /
-          Math.pow(2, map.getZoom());
-        dot.style.setProperty(
-          "--size",
-          Math.min(2000, (2 * location.accuracy) / metresPerPixel) + "px",
-        );
-      };
-      radius();
-      map.on("zoom", radius);
       const mobile = innerWidth <= 760;
       const bottom =
         document.querySelector("section")?.getBoundingClientRect().top ??
@@ -438,16 +422,13 @@ export default function MapView({
         curve: 1.55,
         easing: (t) => t * t * (3 - 2 * t),
       });
-      return () => {
-        map.off("zoom", radius);
-        position.remove();
-      };
+      return;
     }
-    if (!selected && !spot) {
+    if (!selected && !spot && !pickedPoint) {
       map.setFilter("focus", ["==", "key", -1]);
       return;
     }
-    const point = spot?.point ?? center(selected!);
+    const point = spot?.point ?? pickedPoint ?? center(selected!);
     map.setFilter("focus", ["==", "key", selected?.id ?? -1]);
     map.easeTo({
       center: point,
@@ -457,7 +438,7 @@ export default function MapView({
           ? [190, 0]
           : [
               0,
-              (195 +
+              (170 +
                 (document.querySelector("section")?.getBoundingClientRect()
                   .top ?? innerHeight) -
                 innerHeight) /
@@ -472,7 +453,7 @@ export default function MapView({
     return () => {
       pin.remove();
     };
-  }, [map, selected, spot, location]);
+  }, [map, selected, spot, pickedPoint, location]);
   return (
     <>
       <div id="map" ref={host}>

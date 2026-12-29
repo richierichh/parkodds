@@ -34,3 +34,45 @@ export function clockLabel(time: string) {
   const [hour, minute] = time.split(":");
   return (+hour % 12 || 12) + ":" + minute + (+hour < 12 ? " AM" : " PM");
 }
+
+export const stayLengths = [
+  30,
+  60,
+  90,
+  120,
+  180,
+  240,
+  ...Array.from({ length: 20 }, (_, i) => (i + 5) * 60),
+];
+export function durationLabel(minutes: number) {
+  return [
+    Math.floor(minutes / 60) ? Math.floor(minutes / 60) + " hr" : "",
+    minutes % 60 ? (minutes % 60) + " min" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+// Use the next selected morning checkout in Toronto wall-clock time.
+// A 1 am arrival and an 8 am departure belong to the same calendar day.
+export function stayWindow(
+  date: string,
+  time: string,
+  length: number | "overnight",
+  checkoutHour: number,
+) {
+  const [hour, minute] = time.split(":").map(Number);
+  const start = hour * 60 + minute;
+  const duration =
+    length === "overnight"
+      ? ((checkoutHour * 60 - start + 1439) % 1440) + 1
+      : length;
+  const end = start + duration;
+  const departure = new Date(date + "T00:00:00Z");
+  departure.setUTCMinutes(end);
+  return {
+    duration,
+    endDate: departure.toISOString().slice(0, 10),
+    endTime: departure.toISOString().slice(11, 16),
+  };
+}

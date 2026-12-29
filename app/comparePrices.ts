@@ -23,10 +23,16 @@ export function stayCost(
   const [h, m] = time.split(":").map(Number);
   const entry = h * 60 + m;
   let total = 0;
+  let capped = 0;
   // Bill each started half-hour once. Overnight caps belong to the evening
   // the period began, including arrivals after midnight.
   const spent = new Map<string, number>();
   for (let elapsed = 0; elapsed < minutes; elapsed += 30) {
+    // Restart an "any 12 hr" maximum for each new 12-hour period.
+    if (rate.stayCap != null && elapsed > 0 && elapsed % 720 === 0) {
+      capped += Math.min(total, rate.stayCap);
+      total = 0;
+    }
     const clock = entry + elapsed;
     const local = clock % 1440;
     const day = local >= rate.start && local < rate.end;
@@ -49,7 +55,7 @@ export function stayCost(
     spent.set(period, previous + amount);
     total += amount;
   }
-  return Math.min(total, rate.stayCap ?? Infinity);
+  return capped + Math.min(total, rate.stayCap ?? Infinity);
 }
 
 export function comparePrices(
@@ -65,7 +71,7 @@ export function comparePrices(
 ) {
   return spots
     .flatMap((spot) => {
-      if (!spot.number || spot.kind === "street") return [];
+      if (!spot.number) return [];
       const metres = Math.hypot(
         (spot.point[0] - origin[0]) * 80500,
         (spot.point[1] - origin[1]) * 111000,
@@ -76,14 +82,13 @@ export function comparePrices(
         quote && /^\d+(\.\d{0,2})?$/.test(quote)
           ? Math.round(Number(quote) * 100)
           : null;
-      const rate = rates[spot.number];
+      const rate = spot.kind === "street" ? undefined : rates[spot.number];
       const fresh = rate && now - Date.parse(rate.checked) < 15 * 86400000;
       const estimate = fresh ? stayCost(rate, date, time, minutes) : null;
       return [{ spot, metres, posted, estimate, rate }];
     })
     .sort(
       (a, b) =>
-        Number(b.posted !== null) - Number(a.posted !== null) ||
         (a.posted ?? a.estimate ?? Infinity) -
           (b.posted ?? b.estimate ?? Infinity) ||
         a.metres - b.metres,

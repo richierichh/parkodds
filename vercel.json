@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "nextjs",
+      "buildCommand": "npm run build",
+      "bindings": [
+        { "type": "service", "service": "ml", "format": "url", "env": "ML_URL" }
+      ]
+    },
+    "ml": {
+      "root": "ml",
+      "runtime": "python",
+      "entrypoint": "main:app"
+    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": { "service": "app" } }
+  ]
+}
