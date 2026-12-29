@@ -13,6 +13,8 @@ import { admit, monitor } from "./admission";
 import { center } from "./streets";
 import type { Road } from "./activity";
 
+const dundasSquare: [number, number] = [-79.3802, 43.6561];
+
 export default function MapView({
   location,
   gpsFix,
@@ -24,6 +26,7 @@ export default function MapView({
   selected,
   pick,
   tiers,
+  showPrices,
 }: {
   gpsFix?: { point: [number, number]; accuracy: number };
   pickedPoint?: Spot["point"];
@@ -34,6 +37,7 @@ export default function MapView({
   roads: Road[];
   selected?: Road;
   tiers: Record<number, number>;
+  showPrices: boolean;
   pick: (x: number, y: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -67,7 +71,6 @@ export default function MapView({
       tilt(false);
       disable(true);
     };
-    const preview = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
     async function mount() {
       const lease = fallback
         ? undefined
@@ -91,7 +94,7 @@ export default function MapView({
                 show3dObjects: true,
               },
             },
-            center: [-79.391, 43.649],
+            center: dundasSquare,
             zoom: 15,
             pitch: innerWidth > 760 ? 46 : 30,
             minZoom: 10,
@@ -111,9 +114,9 @@ export default function MapView({
           setWorkerUrl("/maplibre-gl-worker.mjs");
           m = new Map({
             container: host.current!,
-            center: [-79.391, 43.649],
+            center: dundasSquare,
             zoom: 15,
-            pitch: preview ? 48 : 0,
+            pitch: 48,
             minZoom: 10,
             maxZoom: 18,
             style: {
@@ -123,7 +126,7 @@ export default function MapView({
                 {
                   id: "base",
                   type: "background",
-                  paint: { "background-color": "#e8eef3" },
+                  paint: { "background-color": "#e2e8ed" },
                 },
               ],
             },
@@ -137,7 +140,7 @@ export default function MapView({
         current.on("pitchend", () => {
           const pitched = current.getPitch() > 1;
           tilt(pitched);
-          if (!lease && preview && current.getLayer("buildings")) {
+          if (!lease && current.getLayer("buildings")) {
             current.setLayoutProperty("buildings", "visibility", pitched ? "visible" : "none");
           }
         });
@@ -146,8 +149,8 @@ export default function MapView({
           if (released) return;
           const m = current;
           clearTimeout(timeout);
-          setImmersive(!!lease || preview);
-          if (!lease && preview) {
+          setImmersive(true);
+          if (!lease) {
             m.addSource("openmaptiles", {
               type: "vector",
               url: "https://tiles.openfreemap.org/planet",
@@ -160,8 +163,8 @@ export default function MapView({
               type: "fill-extrusion",
               minzoom: 14,
               paint: {
-                "fill-extrusion-color": "#596675",
-                "fill-extrusion-opacity": 0.68,
+                "fill-extrusion-color": "#a0acb9",
+                "fill-extrusion-opacity": 0.62,
                 "fill-extrusion-height": ["coalesce", ["get", "render_height"], 5],
                 "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
               },
@@ -280,7 +283,7 @@ export default function MapView({
       if (map!.getZoom() < 13) return;
       const bounds = map!.getBounds();
       const zoom = map!.getZoom();
-      const gap = zoom >= 17.5 ? 0 : zoom < 15 ? 64 : zoom < 16.5 ? 50 : 42;
+      const gap = zoom >= 17.5 ? 0 : zoom < 15 ? 78 : zoom < 16.5 ? 64 : 46;
       const placed: { x: number; y: number }[] = [];
       for (const s of ordered) {
         if (!bounds.contains(s.point)) continue;
@@ -352,6 +355,27 @@ export default function MapView({
       pins.forEach((p) => p.remove());
     };
   }, [map, spots, spot, selected, openSpot, tiers]);
+  // Keep a focused pin above the attribution when the stay controls expand.
+  // Leave a manually moved map alone and skip the full-height data panel.
+  useEffect(() => {
+    const sheet = document.querySelector("section");
+    const point = location?.point ?? spot?.point ?? pickedPoint ?? (selected && center(selected));
+    if (!map || !sheet || !point || innerWidth > 760) return;
+    const observer = new ResizeObserver(() => {
+      if (innerWidth > 760 || map.isMoving()) return;
+      const top = sheet.getBoundingClientRect().top;
+      const pin = map.project(point);
+      if (top < 240 || pin.y < top - 52 || pin.y > top + 120 ||
+          Math.abs(pin.x - innerWidth / 2) > 40) return;
+      map.easeTo({
+        center: point,
+        offset: [0, Math.min(top - 52, (top + 170) / 2) - innerHeight / 2],
+        duration: 200,
+      });
+    });
+    observer.observe(sheet);
+    return () => observer.disconnect();
+  }, [map, selected, spot, pickedPoint, location, showPrices]);
   // Keep the last GPS fix independent of the destination and camera.
   useEffect(() => {
     if (!map || !gpsFix) return;
@@ -414,7 +438,7 @@ export default function MapView({
           ? [190, 0]
           : [
               0,
-              (195 +
+              (170 +
                 (document.querySelector("section")?.getBoundingClientRect()
                   .top ?? innerHeight) -
                 innerHeight) /

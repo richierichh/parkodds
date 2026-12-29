@@ -420,3 +420,17 @@ for (const [city, west, south, east, north] of [
         +hour >= 0 && +hour < 168 && Number.isInteger(count) && count > 0,
       );
 }
+
+import { travelEstimate, travelTime } from "./app/travel.ts";
+const start = [-79.38, 43.65];
+assert.equal(travelEstimate(undefined, start), null);
+assert.equal(travelEstimate([NaN, 43], start), null);
+assert.deepEqual(travelEstimate(start, start), { metres: 0, walk: 0, drive: 0 });
+assert.deepEqual(travelEstimate(start, [-79.38, 43.66]), {
+  metres: 1112, walk: 14, drive: 3,
+});
+assert.deepEqual(travelEstimate(start, [-79.37, 43.65]), {
+  metres: 805, walk: 11, drive: 3,
+});
+assert.equal(travelTime(60), "1 hr");
+assert.equal(travelTime(81), "1 hr 21 min");
