@@ -2,7 +2,17 @@
 
 ## Local preview
 
-Use Node 22.16 or later. Run `npm ci`, `npm test`, then `npm run dev`. The production command `npm run build` exports the static site to `out/`. MapLibre uses local assets. No keys or billing accounts are required.
+Use Node 22.16 or later. Run `npm ci`, `npm test`, then `npm run dev`. The default map needs no API keys. Run `npm run build` for the Next.js production build. It prerenders the homepage and keeps the model status route dynamic.
+
+## Vercel Services
+
+Use the repository root as the Vercel project root. [Vercel Services](https://vercel.com/docs/services) is in beta. The root `vercel.json` sends every public path to the Next.js service `app`. The Python service `ml` has no public route.
+
+Run `vercel dev --local` from the repository root to start both services. In a second terminal, run `node test-services.mjs http://localhost:3000` with the URL printed by the CLI. The test checks the report against the map model and verifies that the Python status path is private.
+
+`GET /api/model-status` calls the private `GET /status` endpoint using the server-side `ML_URL` binding supplied by Vercel. Leave this variable unset in local files and project settings. The response reports the training rounds and activity levels in `ml/payment-results.json`. It returns 503 if the report or binding is unavailable, including when running `npm run dev` alone.
+
+Scoring still runs in the browser with `/payment-model.json`. Neither GPS coordinates nor parking selections go to the Python service. [Training](ml/README.md) runs offline. The optional [Mapbox quota worker](quota/README.md) remains separate.
 
 ## Review one change at a time
 
@@ -16,9 +26,13 @@ Contains information licensed under the [Open Government Licence – Toronto](ht
 
 The four archives cover 1,461 days from 2022 through 2025. Of 8,276,581 records, 5,784,475 were street candidates and 5,334,239 matched a unique normalized street and address range. Municipal property tickets are handled separately. See `public/coverage.json` for annual results. A 92.2% match rate measures coverage. Precision has not been audited. Reusing a single street network across historical years can introduce errors where streets changed. Search returns ranges.
 
-Toronto streets, street pins and the Gamble card share one five-level estimate of nonpayment ticket activity. Green through red means Very low, Low, Moderate, High and Very high. Gray means Unknown, including streets with fewer than 30 qualifying tickets in 2025. The color stays attached to the block across zoom levels. New York and San Francisco retain separate historical ranks. The old Toronto all-violation rank is no longer displayed. General ticket counts and trends are available under View all violations & method.
+Toronto streets, pins and the Gamble card use the same five levels of nonpayment ticket activity. Green through red means Very low, Low, Moderate, High and Very high. Gray means Unknown. New York and San Francisco retain separate historical ranks.
 
-The card counts exact historical windows with the same weekday, start minute and duration in 2022–25. The start is inclusive and the end is exclusive. Windows can cross midnight, but a partial final window is dropped. Each arrival date with tickets counts once. Confidence describes historical support and is separate from model accuracy. Medium needs four ticketing days across at least two years including 2024 or 2025. High needs ten across at least three years including 2025. Other scored windows show Low. Unavailable history is never counted as zero. No data here measures patrols, unpaid parking volume, individual odds or the right to park without paying.
+- Overall opens first. It groups eligible blocks into fifths by the number of dates with at least one nonpayment ticket in 2022–25. A single busy patrol day counts once. Blocks need 30 tickets across the archive and at least one in 2025. Ties stay together. This gives 1,822 rated street pins, independent of the clock.
+- Time & duration uses the stay model for blocks with 30 or more matching tickets in 2025. The supporting counts use the same weekday, start minute and duration in 2022–25. Windows are start-inclusive and end-exclusive. Overnight windows count once on the arrival date. Incomplete final windows are dropped.
+- Data breakdown shows annual tickets, distinct ticket dates and interactive hourly counts across all hours. Street users can switch between nonpayment and all violations. Facilities show municipal property tickets at the address.
+
+Confidence describes historical support. Medium needs four ticketing days across at least two years including 2024 or 2025. High needs ten across at least three years including 2025. Other scored windows show Low. Missing data, patrol frequency, parking occupancy and personal odds cannot be inferred from a low activity level.
 
 MapLibre runs by default. Optional Mapbox Standard 3D uses the [quota Worker](quota/README.md). Production billing remains disabled. Provider usage reconciliation requires an owner-supplied report. No public deployment or user testing has been performed.
 
@@ -38,7 +52,7 @@ Green P histories use 58,130 municipal property tickets matched to a unique norm
 
 ## Forecasting dataset
 
-Use Python 3.9+ and run `python3 verify.py` after ingestion, then `python3 training.py`. Both compressed CSVs stay under ignored `raw/` and outside the web export.
+Use Python 3.9+ and run `python3 verify.py` after ingestion, then `python3 training.py`. Both compressed CSVs stay under ignored `raw/` and outside the public assets.
 
 - `location-days.csv.gz` contains nonzero recorded counts by local date and location. Numeric IDs are Toronto Centreline segments. P-prefixed IDs identify Green P properties.
 - `weekly.csv.gz` contains 1,767,954 Monday-start examples for locations with 30 or more cumulative tickets before the target week. It includes zero-ticket weeks. Features cover prior 7, 28 and 91 days and active days in the prior 28 days. The target is recorded tickets during the next seven days starting on the row date.
@@ -48,7 +62,7 @@ Use Python 3.9+ and run `python3 verify.py` after ingestion, then `python3 train
 
 ## Information window
 
-The guide uses a [stay-specific LightGBM classifier](ml/README.md#nonpayment-activity-by-stay) for relative nonpayment activity on the selected block. Dates, start times and duration affect the result. The browser loads one of 32 static history files for the selected scored block. Now follows Toronto time each minute. Schedule for later offers 30 dates at 15-minute intervals and switches back to Now at the selected start. Five exact number and address matches from [Green P Park Modern](https://parking.greenp.com/parking-information/park-modern/) override the scale. Other sites may also have gates. The guide cannot determine whether payment is required. Check posted rates, signs and gate instructions.
+The Time & duration tab uses a [stay-specific LightGBM classifier](ml/README.md#nonpayment-activity-by-stay) for relative nonpayment activity on the selected block. Dates, start times and duration affect the result. The browser loads one of 32 static history files for the selected scored block. Now follows Toronto time each minute. Schedule for later offers 30 dates at 15-minute intervals and switches back to Now at the selected start. Stay lengths range from 30 minutes to 24 hours. Overnight ends at the next occurrence of the chosen hour between 6 am and noon, defaulting to 8 am. The panel shows same-day or next-day departure. These options do not establish that a stay is permitted. Five exact number and address matches from [Green P Park Modern](https://parking.greenp.com/parking-information/park-modern/) override the scale. Other sites may also have gates. The guide cannot determine whether payment is required. Check posted rates, signs and gate instructions.
 
 Click the location crosshair to fly to the GPS fix. The dot marks the fix while the ring approximates reported accuracy. Reduced motion skips the animation. GPS coordinates remain in browser memory.
 
@@ -56,9 +70,9 @@ Click the location crosshair to fly to the GPS fix. The dot marks the fix while 
 
 The snapshot supports 112 public Green P facility listings checked December 25, 2026 UTC, including schedules with nonstandard day boundaries and separate weekend maximums. Source links are in public/facilities.json by facility number. Dates record when the listing was checked. Search indexes may lag. The facility inventory is still from 2019.
 
-Run `python3 -B -m unittest test_rates` and `python3 -B refresh_rates.py` to refresh public/rates.json. The weekly GitHub Actions workflow needs the default branch, Actions write access and a branch that accepts bot commits. Rebuild and deploy the static app after updates. Direct requests were blocked during local testing. Repeated failures stop the refresh without replacing the snapshot. Entries expire after 15 days.
+Run `python3 -B -m unittest test_rates` and `python3 -B refresh_rates.py` to refresh public/rates.json. The weekly GitHub Actions workflow needs the default branch, Actions write access and a branch that accepts bot commits. Rebuild and deploy the app after updates. Direct requests were blocked during local testing. Repeated failures stop the refresh without replacing the snapshot. Entries expire after 15 days.
 
-Prices in cents use started half-hours, applying each interval to its starting period. Overnight periods use the preceding evening’s schedule through 7 am. Weekend first-hour discounts use arrival day. Rolling 12-hour caps apply to the entire supported stay (up to four hours). Holidays, special events, changing restrictions, DST transitions and availability are not modeled. Unsupported schedules show no estimate. The list compares all nearby Green P facilities regardless of map pin visibility. Entered totals override estimates for that individual location. The selected street can be included by entering its posted stay total. Prices sort together in CAD, with unknowns last and distance breaking ties. “Lowest known total” excludes missing prices. Walking times are rough straight-line estimates at 80 m/min. Navigate opens a Google Maps directions link with only the destination coordinates. No routing API or key is needed.
+Prices in cents use started half-hours, applying each interval to its starting period. Overnight periods use the preceding evening’s schedule until the facility’s morning boundary. Weekend first-hour discounts use arrival day. For schedules with an “any 12 hours” cap, estimates restart the cap every 12 hours from arrival. Holidays, special events, changing restrictions, DST transitions and availability are not modeled. Unsupported schedules show no estimate. The list compares all nearby Green P facilities regardless of map pin visibility. Entered totals override estimates for that individual location. The selected street can be included by entering its posted stay total. Prices sort together in CAD, with unknowns last and distance breaking ties. “Lowest known total” excludes missing prices. Walking times are rough straight-line estimates at 80 m/min. Navigate opens a Google Maps directions link with only the destination coordinates. No routing API or key is needed.
 
 ## New York and San Francisco
 
