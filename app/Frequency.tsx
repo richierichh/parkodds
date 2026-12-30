@@ -111,7 +111,7 @@ export default function Frequency({
   );
 }
 
-function HourlyChart({ hours }: { hours: number[] }) {
+export function HourlyChart({ hours }: { hours: number[] }) {
   const peak = Math.max(...hours);
   const [index, select] = useState(hours.indexOf(peak));
   const description = (h: number) =>

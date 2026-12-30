@@ -1,3 +1,4 @@
+import type { MeterInfo } from "./meters";
 import type { Road } from "./activity";
 import { center, label } from "./streets";
 import machines from "../public/machines.json";
@@ -13,6 +14,7 @@ export type Spot = {
   capacity?: string;
   url?: string;
   road?: Road;
+  meter?: MeterInfo;
   count?: number;
 };
 export function parking(roads: Road[]): Spot[] {

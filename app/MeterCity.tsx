@@ -1,18 +1,19 @@
-"use client";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Map, NavigationControl, setWorkerUrl } from "maplibre-gl";
-import { Search, Navigation, ChevronDown, X } from "lucide-react";
-import { rank } from "./activity";
-import ParkingSheet from "./ParkingSheet";
-const colors = ["#219476", "#d58a2b", "#dd6050", "#b2bfcd"];
-const band = (n: number | null) =>
-  n === null ? 3 : n < 34 ? 0 : n < 67 ? 1 : 2;
+import { useState } from "react";
+import { ChevronDown, Info } from "lucide-react";
+import { ActivityDial } from "./Guide";
+import { HourlyChart } from "./Frequency";
+import { levels, unknown } from "./payment";
+import type { Spot } from "./parking";
+import type { MeterData, meterScores } from "./meters";
 
-const cities = {
+export const cities = {
+  Toronto: { id: "to", center: [-79.3802, 43.6561], zone: "America/Toronto" },
   "New York": {
     id: "ny",
     center: [-73.989, 40.742],
     zone: "America/New_York",
+    facilities: "https://data.cityofnewyork.us/d/w7w3-xahh",
+    rates: "https://data.cityofnewyork.us/d/e7yp-wx55",
     source: "https://data.cityofnewyork.us/d/m5vz-tzqv",
     inventory: "https://data.cityofnewyork.us/d/693u-uax6",
   },
@@ -20,11 +21,13 @@ const cities = {
     id: "sf",
     center: [-122.411, 37.786],
     zone: "America/Los_Angeles",
+    facilities: "https://data.sf.gov/d/vqzx-t7c4",
+    rates: "https://data.sf.gov/d/qq7v-hds4",
     source: "https://data.sf.gov/d/ab4h-6ztd",
     inventory: "https://data.sf.gov/d/8vzz-qzz9",
   },
 } as const;
-export type City = "Toronto" | keyof typeof cities;
+export type City = keyof typeof cities;
 export function CityPicker({
   city,
   change,
@@ -42,7 +45,7 @@ export function CityPicker({
         value={city}
         onChange={(e) => change(e.target.value as City)}
       >
-        {["Toronto", ...Object.keys(cities)].map((name) => (
+        {Object.keys(cities).map((name) => (
           <option key={name}>{name}</option>
         ))}
       </select>
@@ -50,373 +53,151 @@ export function CityPicker({
   );
 }
 
-type Meter = [number, number, string, string, string, string, string];
-type Inventory = {
-  meters: Meter[];
-  profiles: Record<string, Record<number, number>>;
-};
-const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const periods = [
-  "12–4 AM",
-  "4–8 AM",
-  "8 AM–noon",
-  "Noon–4 PM",
-  "4–8 PM",
-  "8 PM–midnight",
-];
-const normalize = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/(\d+)(st|nd|rd|th)\b/g, "$1")
-    .replace(/\bstreet\b/g, "st")
-    .replace(/\bavenue\b/g, "ave");
+type USCity = Exclude<City, "Toronto">;
 
-export default function MeterCity({
+export function MeterGuide({
   city,
-  picker,
+  spot,
+  scores,
+  timed,
 }: {
-  city: keyof typeof cities;
-  picker: React.ReactNode;
+  city: USCity;
+  spot: Spot;
+  scores: ReturnType<typeof meterScores>;
+  timed: boolean;
 }) {
-  const config = cities[city];
-  const host = useRef<HTMLDivElement>(null);
-  const [map, setMap] = useState<Map>();
-  const [data, setData] = useState<Inventory>();
-  const [selected, select] = useState<number>();
-  const [query, type] = useState("");
-  const [message, say] = useState("Loading parking meters…");
-  const [day, setDay] = useState(0);
-  const [period, setPeriod] = useState(0);
-  useEffect(() => {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: config.zone,
-      weekday: "short",
-      hour: "numeric",
-      hourCycle: "h23",
-    }).formatToParts();
-    setDay(days.indexOf(parts.find((p) => p.type === "weekday")!.value));
-    setPeriod(
-      Math.floor(Number(parts.find((p) => p.type === "hour")!.value) / 4),
-    );
-    const controller = new AbortController();
-    fetch("/" + config.id + ".json", { signal: controller.signal })
-      .then((r) => {
-        if (!r.ok) throw new Error("Meter data unavailable");
-        return r.json();
-      })
-      .then((d) => {
-        setData(d);
-        say("");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          say("Meter data unavailable. Reload to retry.");
-      });
-    setWorkerUrl("/maplibre-gl-worker.mjs");
-    const m = new Map({
-      container: host.current!,
-      attributionControl: { compact: false },
-      center: [...config.center],
-      zoom: 14,
-      style: {
-        version: 8,
-        sources: {
-          osm: {
-            type: "raster",
-            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-            tileSize: 256,
-            maxzoom: 19,
-            attribution:
-              '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-          },
-        },
-        layers: [
-          {
-            id: "base",
-            type: "raster",
-            source: "osm",
-            paint: { "raster-saturation": -0.75, "raster-opacity": 0.66 },
-          },
-        ],
-      },
-    });
-    m.addControl(new NavigationControl());
-    m.on("load", () => {
-      m.addSource("meters", {
-        type: "geojson",
-        data: { type: "FeatureCollection", features: [] },
-      });
-      m.addLayer({
-        id: "meters",
-        type: "circle",
-        source: "meters",
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 2, 16, 7],
-          "circle-color": ["get", "color"],
-          "circle-stroke-color": "white",
-          "circle-stroke-width": 1,
-        },
-      });
-      m.addLayer({
-        id: "chosen",
-        type: "circle",
-        source: "meters",
-        filter: ["==", ["id"], -1],
-        paint: {
-          "circle-radius": 10,
-          "circle-color": "transparent",
-          "circle-stroke-color": "#123862",
-          "circle-stroke-width": 3,
-        },
-      });
-      m.on("click", "meters", (e) => choose(Number(e.features![0].id)));
-      m.on("mouseenter", "meters", () => {
-        m.getCanvas().style.cursor = "pointer";
-      });
-      m.on("mouseleave", "meters", () => {
-        m.getCanvas().style.cursor = "";
-      });
-      setMap(m);
-    });
-    return () => {
-      controller.abort();
-      m.remove();
-    };
-  }, [config]);
-
-  const scores = useMemo(() => {
-    const counts = Object.entries(data?.profiles ?? {}).map(
-      ([key, profile]) => {
-        let count = 0;
-        for (let h = 0; h < 4; h++)
-          count += profile[day * 24 + period * 4 + h] ?? 0;
-        return { key, count };
-      },
-    );
-    const sorted = counts
-      .map((x) => x.count)
-      .filter((n) => n >= 3)
-      .sort((a, b) => a - b);
-    return Object.fromEntries(
-      counts.map(({ key, count }) => [
-        key,
-        {
-          count,
-          score: count >= 3 && sorted.length >= 20 ? rank(sorted, count) : null,
-        },
-      ]),
-    );
-  }, [day, period, data]);
-  useEffect(() => {
-    if (!map || !data) return;
-    map.getSource<import("maplibre-gl").GeoJSONSource>("meters")!.setData({
-      type: "FeatureCollection",
-      features: data.meters.map(([x, y, , , , , key], id) => ({
-        type: "Feature",
-        id,
-        geometry: { type: "Point", coordinates: [x, y] },
-        properties: { color: colors[band(scores[key].score)] },
-      })),
-    });
-  }, [map, data, scores]);
-  const meter = selected === undefined ? undefined : data?.meters[selected];
-  useEffect(() => {
-    if (!map) return;
-    map.setFilter("chosen", ["==", ["id"], selected ?? -1]);
-    if (meter)
-      map.easeTo({
-        center: [meter[0], meter[1]],
-        zoom: Math.max(16, map.getZoom()),
-        offset: innerWidth <= 760 ? [0, -innerHeight * 0.12] : [195, 0],
-      });
-  }, [meter, map, selected]);
-  const searchIndex = useMemo(
-    () =>
-      data?.meters.map((m) => normalize([m[2], m[3], m[4], m[6]].join(" "))) ??
-      [],
-    [data],
-  );
-  const input = normalize(query.trim());
-  const terms = input.split(/\s+/);
-  const matches: number[] = [];
-  const secondary: number[] = [];
-  if (input && data) {
-    for (let i = 0; i < searchIndex.length && matches.length < 8; i++) {
-      if (!terms.every((t) => searchIndex[i].includes(t))) continue;
-      const meter = data.meters[i];
-      const street = normalize(meter[6].split(" / ").at(-1)!);
-      if (
-        street.startsWith(input) ||
-        meter[4] === input ||
-        normalize(meter[2].split(" · ")[0]).startsWith(input)
-      ) {
-        matches.push(i);
-      } else if (secondary.length < 8) secondary.push(i);
-    }
-    matches.push(...secondary.slice(0, 8 - matches.length));
-  }
-  function choose(i: number) {
-    select(i);
-    type("");
-    say("");
-  }
-  function locate() {
-    type("");
-    if (!data || !navigator.geolocation) return say("Location unavailable.");
-    say("Finding your location…");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        let best = 2000,
-          index = -1;
-        data.meters.forEach(([x, y], i) => {
-          const d = Math.hypot(
-            (x - coords.longitude) * 86000,
-            (y - coords.latitude) * 111000,
-          );
-          if (d < best) {
-            best = d;
-            index = i;
-          }
-        });
-        if (index < 0) say("No mapped meter within 2 km. Check your city.");
-        else choose(index);
-      },
-      () => say("Location unavailable. Search a street instead."),
-      { timeout: 10000 },
-    );
-  }
-  const result = meter && scores[meter[6]];
-  return (
-    <main className="us">
-      <div id="map" ref={host} />
-      <header>
-        <div className="brand">
-          <span className="wordmark pin street">P</span>
-          <span className="brand-name">Park Odds</span>
-          {picker}
-        </div>
-        <div className="search">
-          <Search size={20} />
-          <input
-            aria-label="Street or meter number"
-            placeholder="Street or meter"
-            value={query}
-            onChange={(e) => type(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && matches.length) choose(matches[0]);
-              if (e.key === "Escape") type("");
-            }}
-          />
-          <button aria-label="Nearest meter" disabled={!data} onClick={locate}>
-            <Navigation
-              size={20}
-              fill="currentColor"
-              strokeWidth={1.7}
-              aria-hidden="true"
-            />
-          </button>
-        </div>
-        {query.trim() && data ? (
-          <aside>
-            {matches.length
-              ? matches.map((i) => {
-                  const m = data.meters[i];
-                  return (
-                    <button key={i} onClick={() => choose(i)}>
-                      {m[2]} · {m[3]} #{m[4]}
-                    </button>
-                  );
-                })
-              : "No matching meters"}
-          </aside>
-        ) : (
-          message && <aside role="status">{message}</aside>
-        )}
-      </header>
-      <ParkingSheet
-        key={selected}
-        label="Street ticket activity"
-        title={meter ? meter[2] : "Metered parking"}
-      >
-        <div className="title">
-          {meter ? meter[2] : "Metered parking"}
-          {meter && (
-            <button aria-label="Close meter" onClick={() => select(undefined)}>
-              <X />
-            </button>
-          )}
-        </div>
-        {meter ? (
-          <p>
-            {meter[3]} · Meter #{meter[4]}
-            <br />
-            {meter[5]}
-          </p>
-        ) : (
-          <p>Select a meter to see ticket activity along its street.</p>
-        )}
-        <div className="fields">
-          <select
-            aria-label="Local weekday"
-            value={day}
-            onChange={(e) => setDay(+e.target.value)}
-          >
-            {days.map((d, i) => (
-              <option key={d} value={i}>
-                {d}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Local time"
-            value={period}
-            onChange={(e) => setPeriod(+e.target.value)}
-          >
-            {periods.map((d, i) => (
-              <option key={d} value={i}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </div>
-        {result && (
-          <article className={"score level-" + band(result.score)}>
-            <b>
-              {result.score ?? "—"}
-              <small>/100</small>
-            </b>
-            <div>
-              <strong>
-                {result.score === null ? "Insufficient data" : "Street rank"}
-              </strong>
-              <br />
-              {result.count} matched tickets · April 2025
-            </div>
-          </article>
-        )}
-        <div className="meter-key">
-          {["Lower", "Moderate", "Higher", "No rank"].map((s, i) => (
-            <span key={s}>
-              <i style={{ background: colors[i] }} />
-              {s}
-            </span>
-          ))}
-        </div>
+  const meter = spot.meter;
+  if (!meter)
+    return (
+      <div className="guide recommendation">
+        <strong>
+          {spot.capacity
+            ? spot.capacity + " listed spaces"
+            : "Capacity unavailable"}
+        </strong>
         <p>
-          April 2025 · Local time · Entire street
-          {city === "New York" ? " within borough" : ""}. Longer streets can
-          rank higher. Follow posted signs.
+          Street ticket history excludes facilities. Check posted rates and
+          entry requirements.
         </p>
+        <a
+          href={
+            spot.kind === "surface" && city === "New York"
+              ? cities[city].inventory
+              : cities[city].facilities
+          }
+        >
+          Facility inventory ↗
+        </a>
+      </div>
+    );
+  const tier = scores.tiers[meter.id];
+  const level = levels[tier] ?? unknown;
+  const result = scores.results[meter.id];
+  return (
+    <div
+      className="activity"
+      aria-live="polite"
+      style={{ "--activity": level.color } as React.CSSProperties}
+    >
+      <div className="activity-head">
+        <div>
+          <div className="scope">Meter ticket frequency</div>
+          <strong className={tier < 0 ? "unrated" : undefined}>
+            {tier < 0 ? "Insufficient data" : level.name}
+          </strong>
+          <div className="scope">
+            Entire street{city === "New York" ? " in borough" : ""} · April 2025
+          </div>
+        </div>
+        <ActivityDial tier={tier} />
+      </div>
+      <dl className="evidence">
+        <div>
+          <dt>Tickets</dt>
+          <dd>{result.tickets.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt>Days with tickets</dt>
+          <dd>
+            {result.active} of {result.days}
+          </dd>
+        </div>
+        <div>
+          <dt>Street rank</dt>
+          <dd>{result.rank == null ? "—" : result.rank + "/100"}</dd>
+        </div>
+      </dl>
+      {timed && (
+        <p>
+          Same weekday and hours in {city} local time. The sample covers only
+          one month.
+        </p>
+      )}
+      <small>
+        <Info size={14} />
+        Your odds are unknown. Check posted signs.
+      </small>
+    </div>
+  );
+}
+
+export function MeterHistory({
+  city,
+  data,
+  street,
+}: {
+  city: USCity;
+  data: MeterData;
+  street: string;
+}) {
+  const [all, setAll] = useState(false);
+  const hours = Array<number>(24).fill(0);
+  if (all) {
+    for (const [hour, count] of Object.entries(data.profiles[street]))
+      hours[+hour % 24] += count;
+  } else {
+    for (const minute of data.activity[street] ?? [])
+      hours[Math.floor(minute / 60) % 24]++;
+  }
+  const total = hours.reduce((a, b) => a + b, 0);
+  const config = cities[city];
+  return (
+    <div className="frequency">
+      <div className="scope-tabs" role="group" aria-label="Ticket category">
+        <button aria-pressed={!all} onClick={() => setAll(false)}>
+          Meter tickets
+        </button>
+        <button aria-pressed={all} onClick={() => setAll(true)}>
+          All violations
+        </button>
+      </div>
+      <div className="scope">{street} · All hours · April 2025</div>
+      <strong>{total.toLocaleString()} matched tickets</strong>
+      {total > 0 && <HourlyChart key={String(all)} hours={hours} />}
+      <footer>
         <details>
-          <summary>Coverage and sources</summary>
-          Ranks compare streets with at least three matched tickets in this
-          window. Street names may be incomplete. Counts don’t indicate
-          individual odds or parking availability. Toronto price and payment
-          estimates are unavailable here. <a href={config.source}>
-            Tickets
-          </a> · <a href={config.inventory}>Meters</a>
+          <summary>How it works &amp; sources</summary>
+          <p>
+            The map ranks streets by{" "}
+            {city === "New York"
+              ? "expired meter and receipt display"
+              : "parking meter"}{" "}
+            tickets. At least 20 streets must each have three or more matches in
+            the selected period. Longer streets can rank higher. A single month
+            gives limited evidence.
+          </p>
+          <a href={config.source}>Tickets</a> ·{" "}
+          <a href={config.inventory}>Meters</a> ·{" "}
+          <a href={config.rates}>Rates</a> ·{" "}
+          <a href={config.facilities}>Facilities</a>
+          {city === "San Francisco" && (
+            <>
+              {" "}
+              · <a href="https://data.sf.gov/d/3psu-pn9h">Streets</a>
+            </>
+          )}
         </details>
-      </ParkingSheet>
-    </main>
+      </footer>
+    </div>
   );
 }
