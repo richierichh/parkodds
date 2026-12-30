@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Map, NavigationControl, setWorkerUrl } from "maplibre-gl";
 import { Search, Navigation, ChevronDown, X } from "lucide-react";
 import { rank } from "./activity";
+import ParkingSheet from "./ParkingSheet";
 const colors = ["#219476", "#d58a2b", "#dd6050", "#b2bfcd"];
 const band = (n: number | null) =>
   n === null ? 3 : n < 34 ? 0 : n < 67 ? 1 : 2;
@@ -114,6 +115,7 @@ export default function MeterCity({
     setWorkerUrl("/maplibre-gl-worker.mjs");
     const m = new Map({
       container: host.current!,
+      attributionControl: { compact: false },
       center: [...config.center],
       zoom: 14,
       style: {
@@ -331,7 +333,11 @@ export default function MeterCity({
           message && <aside role="status">{message}</aside>
         )}
       </header>
-      <section aria-label="Street ticket activity">
+      <ParkingSheet
+        key={selected}
+        label="Street ticket activity"
+        title={meter ? meter[2] : "Metered parking"}
+      >
         <div className="title">
           {meter ? meter[2] : "Metered parking"}
           {meter && (
@@ -410,7 +416,7 @@ export default function MeterCity({
             Tickets
           </a> · <a href={config.inventory}>Meters</a>
         </details>
-      </section>
+      </ParkingSheet>
     </main>
   );
 }
