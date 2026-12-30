@@ -85,6 +85,8 @@ header { top: 20px; z-index: 4; padding: 13px 14px 14px; }
   align-items: center;
 }
 .brand { margin: 0 5px 10px; gap: 7px; }
+.brand-link { min-height: 32px; min-width: 0; }
+.brand-link:hover { color: var(--blue); }
 .brand-name { font-size: 21px; font-weight: 680; letter-spacing: -.045em; }
 .city-picker {
   color: var(--blue);
@@ -603,7 +605,8 @@ section select {
     padding: 5px 6px 5px 13px;
     border-radius: 30px;
   }
-  .brand { margin: 0; gap: 4px; }
+  .brand { margin: 0; gap: 0; }
+  .brand-link { width: 40px; height: 44px; margin-left: -8px; }
   .brand-name, .search > svg { display: none; }
   .city-picker { font-size: 13px; padding: 0 3px; gap: 2px; }
   .city-picker span { max-width: 86px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
@@ -701,7 +704,8 @@ section select {
   .stay-end label { gap: 5px; font-size: 13px; }
   .dial { width: 68px; }
   .disclosure { font-size: 14px; gap: 6px; }
-  .brand .wordmark { display: none; }
+  .city-picker span { max-width: 65px; }
+  .search input { font-size: 16px; text-overflow: ellipsis; }
 }
 @media (max-height: 720px) and (max-width: 760px) {
   .fields { margin-top: 6px; }
@@ -787,3 +791,161 @@ section select {
 .travel-preview small { display: block; color: var(--muted); font-size: 12px; margin: 5px 0; }
 .travel-times { font-weight: 580; font-size: 14px; }
 .travel-times svg { color: var(--blue); }
+
+/* First visit and the guide opened from the Park Odds logo */
+.info-screen {
+  --gutter: clamp(18px, 5.7vw, 26px);
+  container-type: inline-size;
+  width: min(460px, 100% - 24px);
+  max-width: none;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 0;
+  border: 0;
+  border-radius: 30px;
+  color: var(--ink);
+  background: #f8fbff;
+  overflow: hidden;
+  box-shadow: var(--edge), 0 20px 70px #0c244c45;
+}
+.info-screen[open] { display: flex; flex-direction: column; }
+.info-screen::backdrop {
+  background: rgb(19 39 65 / .33);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.info-body {
+  overflow: auto;
+  outline: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #52647c45 transparent;
+}
+.info-close {
+  position: absolute;
+  z-index: 1;
+  right: 9px;
+  top: 9px;
+  color: #283a51;
+  background: radial-gradient(circle closest-side, #ffffffe0 74%, transparent 76%);
+  border-radius: 50%;
+  outline-offset: -4px;
+}
+.info-close:hover { color: var(--blue); }
+.info-hero {
+  position: relative;
+  background: #e5f4ff url("/park-odds-skyline.svg") center / cover no-repeat;
+  aspect-ratio: 460 / 210;
+  padding: 4.5cqw var(--gutter) 0;
+}
+.info-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: clamp(16px, 4.4cqw, 20px);
+  font-weight: 680;
+  letter-spacing: -.045em;
+}
+.info-brand::before {
+  content: "";
+  width: 1.14em;
+  height: 1.4em;
+  background: url("/icon.svg") center / contain no-repeat;
+}
+.info-hero h1 {
+  margin: 3cqw 0 0;
+  font-size: 8.3cqw;
+  line-height: 1.04;
+  letter-spacing: -.055em;
+  font-weight: 740;
+  color: #102239;
+}
+.info-hero h1 span { color: var(--blue); }
+.info-tabs, .info-features, .info-topics, .city-preview { margin: 0 var(--gutter); }
+.info-tabs { display: flex; border-bottom: 1px solid var(--line); }
+.info-tabs button {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 580;
+  color: var(--muted);
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.info-tabs button[aria-selected=true] { color: var(--blue); border-color: currentColor; }
+.info-features { display: grid; gap: 18px; padding: 20px 0; }
+.info-features > div { display: flex; gap: 13px; align-items: center; }
+.ticket-art, .meter-art, .ny-art, .sf-art {
+  flex: none;
+  background: center / contain no-repeat;
+  width: 54px;
+  height: 54px;
+}
+.ticket-art { background-image: url("/parking-ticket.svg"); }
+.meter-art { background-image: url("/parking-meter.svg"); }
+.ny-art, .sf-art { width: clamp(60px, 19cqw, 84px); height: 64px; }
+.ny-art { background-image: url("/new-york.svg"); }
+.sf-art { background-image: url("/san-francisco.svg"); }
+.info-screen h2 { margin: 0; font-size: 17px; letter-spacing: -.035em; font-weight: 660; }
+.info-screen p { font-size: 14px; margin: 3px 0 0; line-height: 1.42; }
+.city-preview { padding: 20px 0; }
+.city-preview button {
+  width: 100%;
+  justify-content: start;
+  gap: 14px;
+  padding: 12px 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 17px;
+  font-weight: 640;
+  text-align: left;
+}
+.city-preview button:first-of-type { border-top: 1px solid var(--line); margin-top: 16px; }
+.city-preview button:hover { color: var(--blue); }
+.city-preview button small { display: block; color: var(--blue); font-weight: 510; font-size: 13px; margin-top: 3px; }
+.city-preview button svg { margin-left: auto; color: var(--blue); }
+.city-preview p:last-child { margin-top: 16px; font-size: 13px; }
+.info-topics details { border-top: 1px solid var(--line); }
+.info-topics summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 46px;
+  list-style: none;
+  font-weight: 550;
+}
+.info-topics summary::-webkit-details-marker { display: none; }
+.info-topics summary:hover, .info-topics details[open] summary, .info-topics a { color: var(--blue); }
+.info-topics summary svg { width: 17px; color: var(--muted); }
+.info-topics details[open] svg { transform: rotate(180deg); }
+.info-topics p { margin: 0 0 14px; }
+.info-topics b { color: var(--ink); font-weight: 600; }
+.info-scale {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.info-scale span { display: flex; align-items: center; gap: 5px; }
+.info-scale i { width: 10px; height: 10px; border-radius: 50%; }
+.info-actions {
+  padding: 14px var(--gutter) 18px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+.info-actions .compare-link { margin: 0; }
+.info-actions p { font-size: 12px; margin-top: 11px; }
+@media (max-width: 380px), (max-height: 740px) {
+  .info-features { padding: 15px 0; gap: 13px; }
+  .info-features > div { gap: 10px; }
+  .ticket-art, .meter-art { width: 46px; height: 46px; }
+  .info-screen h2, .city-preview button { font-size: 16px; }
+  .info-features p { font-size: 13px; }
+  .info-topics summary { min-height: 44px; font-size: 14px; }
+  .info-actions { padding-block: 12px; }
+}
+@media (max-height: 680px) {
+  .info-actions p { display: none; }
+  .city-preview { padding-block: 14px; }
+  .city-preview button { padding-block: 5px; }
+  .city-preview p { font-size: 13px; }
+}
