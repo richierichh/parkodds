@@ -2,6 +2,7 @@
 import { clockLabel, localStart, upcoming } from "./schedule";
 import MeterCity, { CityPicker, type City } from "./MeterCity";
 import Prices from "./Prices";
+import Directions from "./Directions";
 import Guide from "./Guide";
 import { parking, kinds, pinLabels, type Kind, type Spot } from "./parking";
 import Frequency, { Capacity } from "./Frequency";
@@ -34,10 +35,12 @@ export default function Home() {
 }
 
 function Toronto({ picker }: { picker: React.ReactNode }) {
-  const [location, locate] = useState<{
+  const [gpsFix, locate] = useState<{
     point: [number, number];
     accuracy: number;
   }>();
+  const [focusGPS, setFocusGPS] = useState(false);
+  const location = focusGPS ? gpsFix : undefined;
   const [pickedPoint, setPickedPoint] = useState<[number, number]>();
   const [roads, setRoads] = useState<Road[]>([]);
   const [model, setModel] = useState<PaymentModel | null>();
@@ -151,7 +154,7 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
     expand(false);
   };
   function choose(road: Road) {
-    locate(undefined);
+    setFocusGPS(false);
     setPickedPoint(undefined);
     setSpot(undefined);
     select(road.id);
@@ -161,7 +164,7 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
     expand(false);
   }
   function pick(x: number, y: number, accuracy = 0) {
-    locate(undefined);
+    setFocusGPS(false);
     type("");
     offer([]);
     expand(false);
@@ -170,7 +173,11 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
       .map((road) => ({ road, d: distance(road, x, y) }))
       .filter((a) => a.d <= Math.max(22, Math.min(accuracy, 70)))
       .sort((a, b) => a.d - b.d);
-    if (nearby.length === 1) return choose(nearby[0].road);
+    if (nearby.length === 1) {
+      choose(nearby[0].road);
+      setPickedPoint([x, y]);
+      return;
+    }
     select(undefined);
     setPickedPoint([x, y]);
     if (cheap) {
@@ -186,7 +193,7 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
     );
   }
   const openSpot = useCallback((s: Spot) => {
-    locate(undefined);
+    setFocusGPS(false);
     setPickedPoint(undefined);
     setSpot(s);
     type("");
@@ -201,6 +208,7 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
     navigator.geolocation.getCurrentPosition(
       ({ coords: c }) => {
         pick(c.longitude, c.latitude, c.accuracy);
+        setFocusGPS(true);
         locate({ point: [c.longitude, c.latitude], accuracy: c.accuracy });
       },
       () => say("Location unavailable. Search or tap a street."),
@@ -230,6 +238,8 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
   return (
     <main>
       <MapView
+        gpsFix={gpsFix}
+        pickedPoint={pickedPoint}
         location={location}
         spots={spots}
         spot={spot}
@@ -294,7 +304,11 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
             {message ||
               (query && !choices.length ? "No matching street range" : "")}
             {choices.map((c) => (
-              <button key={c.id} onClick={() => choose(c)}>
+              <button key={c.id} onClick={() => {
+                const point = !query ? pickedPoint : undefined;
+                choose(c);
+                if (point) setPickedPoint(point);
+              }}>
                 {label(c)}
               </button>
             ))}
@@ -337,6 +351,7 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
       </nav>
       {pickedPoint && !cheap && !spot && !r && (
         <section aria-label="Nearby parking">
+          <Directions point={pickedPoint} name="selected point" />
           <button className="compare-link" onClick={compare}>
             Compare nearby parking <ArrowRight size={17} />
           </button>
@@ -524,6 +539,10 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
             />
           ) : (
             <>
+              <Directions
+                point={spot?.point ?? pickedPoint ?? center(r!)}
+                name={spot?.name ?? (pickedPoint ? "selected point" : label(r!))}
+              />
               <button className="compare-link" onClick={compare}>
                 Compare nearby parking <ArrowRight size={17} />
               </button>
