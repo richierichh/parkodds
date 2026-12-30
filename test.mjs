@@ -425,12 +425,116 @@ import { travelEstimate, travelTime } from "./app/travel.ts";
 const start = [-79.38, 43.65];
 assert.equal(travelEstimate(undefined, start), null);
 assert.equal(travelEstimate([NaN, 43], start), null);
-assert.deepEqual(travelEstimate(start, start), { metres: 0, walk: 0, drive: 0 });
+assert.deepEqual(travelEstimate(start, start), {
+  metres: 0,
+  walk: 0,
+  drive: 0,
+});
 assert.deepEqual(travelEstimate(start, [-79.38, 43.66]), {
-  metres: 1112, walk: 14, drive: 3,
+  metres: 1112,
+  walk: 14,
+  drive: 3,
 });
 assert.deepEqual(travelEstimate(start, [-79.37, 43.65]), {
-  metres: 805, walk: 11, drive: 3,
+  metres: 805,
+  walk: 11,
+  drive: 3,
 });
 assert.equal(travelTime(60), "1 hr");
 assert.equal(travelTime(81), "1 hr 21 min");
+
+import { meterCost } from "./app/comparePrices.ts";
+import {
+  meterIndex,
+  meterScores,
+  meterSummary,
+  prepareMeters,
+  searchMeters,
+} from "./app/meters.ts";
+assert.deepEqual(localStart(late, "America/Los_Angeles"), {
+  date: "2026-12-25",
+  time: "20:57",
+});
+assert.equal(
+  upcoming(Date.parse("2026-03-08T09:59Z"), "America/Los_Angeles").get(
+    "2026-03-08",
+  )[0],
+  "03:00",
+);
+const tuesday = "2026-12-29";
+const overnight = [1439, 1440, 1469, 1470, 7 * 1440 + 1439];
+assert.deepEqual(meterSummary(overnight, tuesday, "23:30", 60), {
+  tickets: 4,
+  active: 2,
+  days: 5,
+});
+assert.deepEqual(meterSummary([43199], "2026-12-30", "23:30", 60), {
+  tickets: 0,
+  active: 0,
+  days: 4,
+});
+assert.deepEqual(meterSummary(overnight, "", "", 0), {
+  tickets: 5,
+  active: 3,
+  days: 30,
+});
+const names = Array.from({ length: 20 }, (_, i) => String(i));
+const samples = {
+  activity: Object.fromEntries(names.map((n) => [n, [10, 20, 30]])),
+};
+assert.equal(meterScores(samples, names, "", "", 0).tiers[0], 2);
+assert.equal(meterScores(samples, names.slice(1), "", "", 0).tiers[0], -1);
+const step = [[2, 480, 1140, 120, 200, 300]];
+assert.equal(meterCost(step, tuesday, "09:15", 90), 350);
+assert.equal(meterCost(step, tuesday, "09:15", 121), null);
+assert.equal(meterCost(step, tuesday, "18:45", 30), null);
+assert.equal(meterCost(step, "2026-12-30", "09:15", 60), null);
+const hourly = [
+  [2, 480, 720, 240, 300],
+  [2, 720, 900, 240, 400],
+];
+assert.equal(meterCost(hourly, tuesday, "11:30", 60), 350);
+assert.equal(
+  meterCost([hourly[0], [2, 750, 900, 240, 400]], tuesday, "11:30", 90),
+  null,
+);
+assert.equal(meterCost([...hourly, hourly[1]], tuesday, "11:30", 90), null);
+assert.equal(meterCost(hourly, tuesday, "23:30", 90), null);
+for (const city of ["ny", "sf"]) {
+  const data = JSON.parse(
+    (await import("node:fs")).readFileSync("public/" + city + ".json", "utf8"),
+  );
+  const { inventory, lines, streets } = prepareMeters(data);
+  assert.ok(lines.length > 1000);
+  assert.ok(lines.every((line) => streets[line.id] && line.path.length >= 2));
+  assert.ok(
+    inventory.some((s) => s.kind === "garage") &&
+      inventory.some((s) => s.kind === "surface"),
+  );
+  assert.equal(new Set(inventory.map((s) => s.number)).size, inventory.length);
+  assert.ok(
+    Object.values(data.activity)
+      .flat()
+      .every((n) => Number.isInteger(n) && n >= 0 && n < 30 * 1440),
+  );
+  const priced = inventory.filter((s) => s.meter?.policy.length);
+  assert.ok(priced.length > 10000);
+  const spot = priced[0];
+  assert.equal(searchMeters(meterIndex(inventory), spot.meter.code)[0], spot);
+  const expired = Date.parse(data.checked) + 16 * 86400000;
+  assert.equal(
+    comparePrices(
+      [spot],
+      spot.point,
+      60,
+      {},
+      {},
+      500,
+      tuesday,
+      "11:00",
+      expired,
+      data.checked,
+    )[0].estimate,
+    null,
+  );
+}

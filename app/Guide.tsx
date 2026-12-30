@@ -142,7 +142,7 @@ export default function Guide({
 
 // Each segment corresponds to one map level. Leave the needle off when
 // there is no estimate, so missing data never reads as the lowest level.
-function ActivityDial({ tier }: { tier: number }) {
+export function ActivityDial({ tier }: { tier: number }) {
   return (
     <svg className="dial" viewBox="0 0 112 68" aria-hidden="true">
       {levels.map(({ name, color }, i) => (

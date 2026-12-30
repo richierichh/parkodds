@@ -11,14 +11,14 @@ export function center(r: Road) {
     b = r.path.at(-1)!;
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as [number, number];
 }
-export function distance(r: Road, x: number, y: number) {
+export function distance(r: Pick<Road, "path">, x: number, y: number, scale = 80500) {
   let best = Infinity;
   for (let i = 1; i < r.path.length; i++) {
     const a = r.path[i - 1],
       b = r.path[i];
-    const u = (a[0] - x) * 80500,
+    const u = (a[0] - x) * scale,
       v = (a[1] - y) * 111000;
-    const dx = (b[0] - a[0]) * 80500,
+    const dx = (b[0] - a[0]) * scale,
       dy = (b[1] - a[1]) * 111000;
     const t = Math.max(
       0,

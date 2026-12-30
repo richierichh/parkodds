@@ -1,25 +1,33 @@
-const toronto = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: "America/Toronto",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
+const clocks = new Map<string, Intl.DateTimeFormat>();
+function clock(timeZone: string) {
+  if (!clocks.has(timeZone))
+    clocks.set(
+      timeZone,
+      new Intl.DateTimeFormat("sv-SE", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }),
+    );
+  return clocks.get(timeZone)!;
+}
 
-export function localStart(now: number) {
-  const [date, time] = toronto.format(now).split(" ");
+export function localStart(now: number, zone = "America/Toronto") {
+  const [date, time] = clock(zone).format(now).split(" ");
   return { date, time };
 }
 
-export function upcoming(now: number) {
+export function upcoming(now: number, zone = "America/Toronto") {
   const quarter = 15 * 60000;
   const start = (Math.floor(now / quarter) + 1) * quarter;
   const days = new Map<string, string[]>();
   // Step through real instants so skipped spring hours are never offered.
   for (let i = 0; i < 31 * 96; i++) {
-    const { date, time } = localStart(start + i * quarter);
+    const { date, time } = localStart(start + i * quarter, zone);
     if (!days.has(date)) {
       if (days.size === 30) break;
       days.set(date, []);
@@ -53,7 +61,7 @@ export function durationLabel(minutes: number) {
     .join(" ");
 }
 
-// Use the next selected morning checkout in Toronto wall-clock time.
+// Use the next selected morning checkout in city wall-clock time.
 // A 1 am arrival and an 8 am departure belong to the same calendar day.
 export function stayWindow(
   date: string,

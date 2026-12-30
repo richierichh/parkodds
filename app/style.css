@@ -341,7 +341,7 @@ aside button:hover, .city-picker:hover { background: #ffffff85; }
 .legend strong, .legend small { grid-column: 1 / -1; }
 .legend small { font-size: 12px; color: var(--muted); margin-top: -7px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .legend span { gap: 7px; white-space: nowrap; }
-.legend i, .meter-key i { height: 10px; width: 10px; border-radius: 50%; }
+.legend i { height: 10px; width: 10px; border-radius: 50%; }
 #map :is(.maplibregl-ctrl-top-right,.mapboxgl-ctrl-top-right) { top: 10px; right: 10px; }
 #map :is(.maplibregl-ctrl-group,.mapboxgl-ctrl-group) { border-radius: 28px; overflow: hidden; }
 #map :is(.maplibregl-ctrl-group,.mapboxgl-ctrl-group) button {
@@ -421,6 +421,7 @@ section {
   margin: 0 0 14px;
   overflow-wrap: anywhere;
 }
+.close-spot { float: right; margin: -8px -8px 0 2px; color: var(--muted); }
 .title small { display: block; font-size: 12px; letter-spacing: 0; color: var(--muted); margin-top: 4px; }
 .rating-view { display: flex; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
 .rating-view button {
@@ -565,19 +566,6 @@ section select {
 .axis { color: var(--muted); font-size: 11px; margin: 3px 0 10px; }
 .axis span { width: 25%; }
 
-/* City-specific meter views */
-.us .title { display: flex; align-items: center; justify-content: space-between; }
-.us .fields { grid-template-columns: 1fr 1.5fr; }
-.us article { margin-top: 15px; display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
-.us article b { color: var(--accent, var(--ink)); font-size: 30px; }
-.us article small { font-size: 13px; }
-.us article strong { font-size: 15px; color: var(--ink); }
-.us .level-0 { --accent: #126856; }
-.us .level-1 { --accent: #90520d; }
-.us .level-2 { --accent: #ac4035; }
-.meter-key,.meter-key span { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 12px; }
-.meter-key { margin-top: 12px; }
-
 @media (max-width: 1010px) {
   :root { --sheet-width: 340px; }
   .sheet-content { padding-inline: 16px; }
@@ -712,7 +700,7 @@ section select {
 }
 @media (max-width: 760px) and (max-height: 640px) {
   :root { --pitch-top: calc(var(--header-top) + 64px); }
-  main:not(.us) #map :is(.maplibregl-ctrl-top-right, .mapboxgl-ctrl-top-right) {
+  main #map :is(.maplibregl-ctrl-top-right, .mapboxgl-ctrl-top-right) {
     left: 10px;
     right: auto;
   }
@@ -722,7 +710,7 @@ section select {
   .map-tools > button:first-child { order: 1; }
   .map-tools [popover] { right: 116px; }
   /* Keep the two rows of controls and map credits clear of the sheet. */
-  main:not(.us) section:not(.collapsed) {
+  main section:not(.collapsed) {
     max-height: min(44dvh, 100dvh - var(--sheet-gap) - var(--pitch-top) - 136px);
     min-height: 96px;
   }

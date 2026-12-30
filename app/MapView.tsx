@@ -6,51 +6,38 @@ import {
   NavigationControl,
   type GeoJSONSource,
 } from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { kinds, pinLabels, type Spot } from "./parking";
 import { isGatedGarage, levels, unknown } from "./payment";
 import { admit, monitor } from "./admission";
 import { center } from "./streets";
 import type { Road } from "./activity";
 
-const dundasSquare: [number, number] = [-79.3802, 43.6561];
 // Allow room for the search bar and the part of the pin above its tip.
 const mobileMapTop = 96;
 
+const MapContext = createContext<{
+  map?: Map;
+  marker: React.RefObject<typeof Marker>;
+}>(null);
+
+// Keep one provider instance and one quota lease while the city-specific
+// controls, requests and selections reset on each city change.
 export default function MapView({
-  location,
-  gpsFix,
-  pickedPoint,
-  spots,
-  spot,
-  openSpot,
-  roads,
-  selected,
-  pick,
-  tiers,
-  showPrices,
+  initialCenter,
+  children,
 }: {
-  gpsFix?: { point: [number, number]; accuracy: number };
-  pickedPoint?: Spot["point"];
-  location?: { point: [number, number]; accuracy: number };
-  spots: Spot[];
-  spot?: Spot;
-  openSpot: (s: Spot) => void;
-  roads: Road[];
-  selected?: Road;
-  tiers: Record<number, number>;
-  showPrices: boolean;
-  pick: (x: number, y: number) => void;
+  initialCenter: readonly [number, number];
+  children: React.ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<Map>();
   const [fallback, disable] = useState(false);
-  const [immersive, setImmersive] = useState(false);
   const [tilted, tilt] = useState(false);
   const marker = useRef(Marker);
   const [error, fail] = useState(false);
-  const handler = useRef(pick);
-  handler.current = pick;
+  const start = useRef(initialCenter);
+  start.current = initialCenter;
   useEffect(() => {
     let m: Map | undefined;
     let released = false;
@@ -69,7 +56,6 @@ export default function MapView({
       if (released) return;
       stop();
       setMap(undefined);
-      setImmersive(false);
       tilt(false);
       disable(true);
     };
@@ -96,7 +82,7 @@ export default function MapView({
                 show3dObjects: true,
               },
             },
-            center: dundasSquare,
+            center: [...start.current],
             zoom: 15,
             pitch: innerWidth > 760 ? 46 : 30,
             minZoom: 10,
@@ -117,7 +103,7 @@ export default function MapView({
           m = new Map({
             container: host.current!,
             attributionControl: { compact: false },
-            center: dundasSquare,
+            center: [...start.current],
             zoom: 15,
             pitch: 48,
             minZoom: 10,
@@ -144,20 +130,40 @@ export default function MapView({
           const pitched = current.getPitch() > 1;
           tilt(pitched);
           if (!lease && current.getLayer("buildings")) {
-            current.setLayoutProperty("buildings", "visibility", pitched ? "visible" : "none");
+            current.setLayoutProperty(
+              "buildings",
+              "visibility",
+              pitched ? "visible" : "none",
+            );
           }
         });
-        current.on("click", (e) => handler.current(e.lngLat.lng, e.lngLat.lat));
         current.on("load", () => {
           if (released) return;
           const m = current;
           clearTimeout(timeout);
-          setImmersive(true);
           if (!lease) {
+            // US street overlays cover metered blocks only. Keep the rest of
+            // the street grid visible when Mapbox admission is unavailable.
+            m.addSource("osm", {
+              type: "raster",
+              tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+              tileSize: 256,
+              maxzoom: 19,
+              attribution:
+                '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+            });
+            m.addLayer({
+              id: "grid",
+              type: "raster",
+              source: "osm",
+              layout: { visibility: "none" },
+              paint: { "raster-saturation": -0.75, "raster-opacity": 0.66 },
+            });
             m.addSource("openmaptiles", {
               type: "vector",
               url: "https://tiles.openfreemap.org/planet",
-              attribution: '<a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+              attribution:
+                '<a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
             });
             m.addLayer({
               id: "buildings",
@@ -168,8 +174,16 @@ export default function MapView({
               paint: {
                 "fill-extrusion-color": "#a0acb9",
                 "fill-extrusion-opacity": 0.62,
-                "fill-extrusion-height": ["coalesce", ["get", "render_height"], 5],
-                "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+                "fill-extrusion-height": [
+                  "coalesce",
+                  ["get", "render_height"],
+                  5,
+                ],
+                "fill-extrusion-base": [
+                  "coalesce",
+                  ["get", "render_min_height"],
+                  0,
+                ],
               },
             });
           }
@@ -260,6 +274,76 @@ export default function MapView({
     void mount();
     return stop;
   }, [fallback]);
+  return (
+    <>
+      <div id="map" ref={host}>
+        {error && "Map unavailable. Use street search."}
+      </div>
+      {map && (
+        <button
+          className="pitch"
+          aria-label={tilted ? "Switch to 2D" : "Switch to 3D"}
+          onClick={() => map.easeTo({ pitch: tilted ? 0 : 50, duration: 550 })}
+        >
+          {tilted ? "2D" : "3D"}
+        </button>
+      )}
+      <MapContext.Provider value={{ map, marker }}>
+        {children}
+      </MapContext.Provider>
+    </>
+  );
+}
+
+export function ParkingLayers({
+  initialCenter,
+  city,
+  location,
+  gpsFix,
+  pickedPoint,
+  spots,
+  spot,
+  openSpot,
+  roads,
+  selected,
+  pick,
+  tiers,
+  showPrices,
+}: {
+  initialCenter: readonly [number, number];
+  city: string;
+  gpsFix?: { point: [number, number]; accuracy: number };
+  pickedPoint?: Spot["point"];
+  location?: { point: [number, number]; accuracy: number };
+  spots: Spot[];
+  spot?: Spot;
+  openSpot: (s: Spot) => void;
+  roads: Pick<Road, "id" | "path" | "name">[];
+  selected?: Road;
+  tiers: Record<number, number>;
+  showPrices: boolean;
+  pick: (x: number, y: number) => void;
+}) {
+  const { map, marker } = useContext(MapContext);
+  const handler = useRef(pick);
+  handler.current = pick;
+  useEffect(() => {
+    if (!map) return;
+    if (map.getSource("osm")) {
+      map.setLayoutProperty(
+        "grid",
+        "visibility",
+        city === "Toronto" ? "none" : "visible",
+      );
+    }
+    map.stop().jumpTo({ center: [...initialCenter], zoom: 15, bearing: 0 });
+    const click = (e: { lngLat: { lng: number; lat: number } }) =>
+      handler.current(e.lngLat.lng, e.lngLat.lat);
+    map.on("click", click);
+    return () => {
+      map.off("click", click);
+    };
+  }, [map, initialCenter, city]);
   useEffect(() => {
     if (!map) return;
     const source = map.getSource("streets") as GeoJSONSource;
@@ -268,7 +352,11 @@ export default function MapView({
       features: roads.map((r) => ({
         type: "Feature",
         geometry: { type: "LineString", coordinates: r.path },
-        properties: { name: r.name, key: r.id, color: (levels[tiers[r.id]] ?? unknown).color },
+        properties: {
+          name: r.name,
+          key: r.id,
+          color: (levels[tiers[r.id]] ?? unknown).color,
+        },
       })),
     });
   }, [map, roads, tiers]);
@@ -318,12 +406,20 @@ export default function MapView({
           "parking " + s.kind + (s === highlighted ? " active" : "");
         const gated = isGatedGarage(s);
         el.title =
-          kinds[s.kind] + " · " + s.name + (gated ? " · Gated, payment required" : "");
-        if (s.road) {
-          const level = levels[tiers[s.road.id]] ?? unknown;
+          (s.kind === "garage" && city === "New York"
+            ? "Garage or lot"
+            : kinds[s.kind]) +
+          " · " +
+          s.name +
+          (gated ? " · Gated, payment required" : "");
+        const id = s.meter?.id ?? s.road?.id;
+        if (id !== undefined) {
+          const level = levels[tiers[id]] ?? unknown;
           el.style.setProperty("--pin", level.color);
-          el.dataset.tier = String(tiers[s.road.id] ?? -1);
-          el.title += " · Ticketing frequency for unpaid parking: " + level.name;
+          el.dataset.tier = String(tiers[id] ?? -1);
+          el.title += s.meter
+            ? " · #" + s.meter.code + " · Meter tickets · " + level.name
+            : " · Ticketing frequency for unpaid parking: " + level.name;
         }
         el.setAttribute("aria-label", el.title);
         el.setAttribute("aria-pressed", String(s === highlighted));
@@ -357,22 +453,43 @@ export default function MapView({
       map.off("resize", refresh);
       pins.forEach((p) => p.remove());
     };
-  }, [map, spots, spot, selected, openSpot, tiers]);
+  }, [map, spots, spot, selected, openSpot, tiers, city]);
+  // Recompute the panel offset when the controls move between the side and bottom.
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    const query = matchMedia("(max-width: 760px)");
+    const sync = () => setMobile(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
   // Keep a focused pin above the attribution when the stay controls expand.
   // Leave a manually moved map alone and skip the full-height data panel.
   useEffect(() => {
     const sheet = document.querySelector("section");
-    const point = location?.point ?? spot?.point ?? pickedPoint ?? (selected && center(selected));
+    const point =
+      location?.point ??
+      spot?.point ??
+      pickedPoint ??
+      (selected && center(selected));
     if (!map || !sheet || !point || innerWidth > 760) return;
     const observer = new ResizeObserver(() => {
       if (innerWidth > 760 || map.isMoving()) return;
       const top = sheet.getBoundingClientRect().top;
       const pin = map.project(point);
-      if (top < 240 || pin.y < top - 52 || pin.y > top + 120 ||
-          Math.abs(pin.x - innerWidth / 2) > 40) return;
+      if (
+        top < 240 ||
+        pin.y < top - 52 ||
+        pin.y > top + 120 ||
+        Math.abs(pin.x - innerWidth / 2) > 40
+      )
+        return;
       map.easeTo({
         center: point,
-        offset: [0, Math.min(top - 52, (top + mobileMapTop) / 2) - innerHeight / 2],
+        offset: [
+          0,
+          Math.min(top - 52, (top + mobileMapTop) / 2) - innerHeight / 2,
+        ],
         duration: 200,
       });
     });
@@ -408,8 +525,11 @@ export default function MapView({
   useEffect(() => {
     if (!map) return;
     if (location) {
-      map.setFilter("focus", ["==", "key", selected?.id ?? -1]);
-      const mobile = innerWidth <= 760;
+      map.setFilter("focus", [
+        "==",
+        "key",
+        spot?.meter?.id ?? selected?.id ?? -1,
+      ]);
       const bottom =
         document.querySelector("section")?.getBoundingClientRect().top ??
         innerHeight;
@@ -432,21 +552,24 @@ export default function MapView({
       return;
     }
     const point = spot?.point ?? pickedPoint ?? center(selected!);
-    map.setFilter("focus", ["==", "key", selected?.id ?? -1]);
+    map.setFilter("focus", [
+      "==",
+      "key",
+      spot?.meter?.id ?? selected?.id ?? -1,
+    ]);
     map.easeTo({
       center: point,
       zoom: spot ? Math.max(map.getZoom(), 16) : 16,
-      offset:
-        innerWidth > 760
-          ? [190, 0]
-          : [
-              0,
-              (mobileMapTop +
-                (document.querySelector("section")?.getBoundingClientRect()
-                  .top ?? innerHeight) -
-                innerHeight) /
-                2,
-            ],
+      offset: !mobile
+        ? [190, 0]
+        : [
+            0,
+            (mobileMapTop +
+              (document.querySelector("section")?.getBoundingClientRect().top ??
+                innerHeight) -
+              innerHeight) /
+              2,
+          ],
       duration: 400,
     });
     if (spot) return;
@@ -456,21 +579,6 @@ export default function MapView({
     return () => {
       pin.remove();
     };
-  }, [map, selected, spot, pickedPoint, location]);
-  return (
-    <>
-      <div id="map" ref={host}>
-        {error && "Map unavailable. Use street search."}
-      </div>
-      {immersive && map && (
-        <button
-          className="pitch"
-          aria-label={tilted ? "Switch to 2D" : "Switch to 3D"}
-          onClick={() => map.easeTo({ pitch: tilted ? 0 : 50, duration: 550 })}
-        >
-          {tilted ? "2D" : "3D"}
-        </button>
-      )}
-    </>
-  );
+  }, [map, selected, spot, pickedPoint, location, mobile]);
+  return null;
 }
