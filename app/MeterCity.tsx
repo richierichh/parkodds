@@ -72,10 +72,10 @@ const normalize = (s: string) =>
 
 export default function MeterCity({
   city,
-  picker,
+  brand,
 }: {
   city: keyof typeof cities;
-  picker: React.ReactNode;
+  brand: React.ReactNode;
 }) {
   const config = cities[city];
   const host = useRef<HTMLDivElement>(null);
@@ -288,11 +288,7 @@ export default function MeterCity({
     <main className="us">
       <div id="map" ref={host} />
       <header>
-        <div className="brand">
-          <span className="wordmark pin street">P</span>
-          <span className="brand-name">Park Odds</span>
-          {picker}
-        </div>
+        {brand}
         <div className="search">
           <Search size={20} />
           <input

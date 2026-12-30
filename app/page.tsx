@@ -15,7 +15,8 @@ import Guide from "./Guide";
 import { parking, kinds, pinLabels, type Kind, type Spot } from "./parking";
 import Frequency, { Capacity } from "./Frequency";
 import Insights from "./Insights";
-import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
+import InfoScreen from "./InfoScreen";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   Navigation,
   Search,
@@ -37,15 +38,35 @@ import type { Road } from "./activity";
 import { center, label, distance, search } from "./streets";
 export default function Home() {
   const [city, setCity] = useState<City>("Toronto");
-  const picker = <CityPicker city={city} change={setCity} />;
-  return city === "Toronto" ? (
-    <Toronto picker={picker} />
-  ) : (
-    <MeterCity key={city} city={city} picker={picker} />
+  const info = useRef<HTMLDialogElement>(null);
+  const brand = (
+    <div className="brand">
+      <button
+        className="brand-link"
+        aria-label="About Park Odds"
+        aria-haspopup="dialog"
+        title="About Park Odds"
+        onClick={() => info.current?.showModal()}
+      >
+        <span aria-hidden="true" className="wordmark pin street">P</span>
+        <span className="brand-name">Park Odds</span>
+      </button>
+      <CityPicker city={city} change={setCity} />
+    </div>
+  );
+  return (
+    <>
+      {city === "Toronto" ? (
+        <Toronto brand={brand} />
+      ) : (
+        <MeterCity key={city} city={city} brand={brand} />
+      )}
+      <InfoScreen dialog={info} changeCity={setCity} />
+    </>
   );
 }
 
-function Toronto({ picker }: { picker: React.ReactNode }) {
+function Toronto({ brand }: { brand: React.ReactNode }) {
   const [gpsFix, locate] = useState<{
     point: [number, number];
     accuracy: number;
@@ -296,13 +317,7 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
         pick={pick}
       />
       <header>
-        <div className="brand">
-          <span aria-hidden="true" className="wordmark pin street">
-            P
-          </span>
-          <span className="brand-name">Park Odds</span>
-          {picker}
-        </div>
+        {brand}
         <div className="search">
           <Search size={20} aria-hidden="true" />
           <input
