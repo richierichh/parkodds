@@ -12,6 +12,7 @@ import Prices from "./Prices";
 import TravelPreview from "./TravelPreview";
 import Directions from "./Directions";
 import Guide from "./Guide";
+import ParkingSheet from "./ParkingSheet";
 import { parking, kinds, pinLabels, type Kind, type Spot } from "./parking";
 import Frequency, { Capacity } from "./Frequency";
 import Insights from "./Insights";
@@ -19,6 +20,9 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react
 import {
   Navigation,
   Search,
+  Check,
+  Info,
+  SlidersHorizontal,
   ChevronRight,
   X,
   ChartNoAxesColumn,
@@ -156,6 +160,9 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
   );
   const source = showStay ? model : overall;
   const r = roads.find((road) => road.id === id);
+  const title =
+    spot?.name ??
+    (r ? label(r) : location ? "Near my location" : "Near selected point");
   const destination = spot?.point ?? pickedPoint ?? (r && center(r));
   const facility = spot && spot.kind !== "street";
   const street = !facility && r ? r.id : undefined;
@@ -254,19 +261,7 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
     return cancel;
   }, [roads.length]);
   useEffect(() => {
-    const element = document.querySelector("section");
-    const update = () =>
-      document.documentElement.style.setProperty(
-        "--sheet",
-        (element?.clientHeight ?? 0) + "px",
-      );
-    update();
-    const observer = new ResizeObserver(update);
-    if (element) observer.observe(element);
-    return () => observer.disconnect();
-  }, [id, spot, !!r, cheap, pickedPoint]);
-  useEffect(() => {
-    const panel = document.querySelector("section");
+    const panel = document.querySelector<HTMLElement>(".sheet-content");
     if (!panel) return;
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches
       ? "instant"
@@ -367,8 +362,17 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
           </aside>
         )}
       </header>
-      <nav aria-label="Parking filters and map legend">
-        <div className="parking-key">
+      <nav className="map-tools" aria-label="Parking filters and map legend">
+        <button
+          aria-label="Parking filters"
+          title="Parking filters"
+          popoverTarget="parking-filters"
+          className={Object.values(visible).includes(false) ? "filtered" : undefined}
+        >
+          <SlidersHorizontal size={20} aria-hidden="true" />
+        </button>
+        <div id="parking-filters" className="parking-key" popover="auto" role="group" aria-label="Parking types">
+          <strong>Parking types</strong>
           {(Object.keys(kinds) as Kind[]).map((k) => (
             <button
               key={k}
@@ -386,14 +390,26 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
                 {pinLabels[k]}
               </span>
               {kinds[k]}
+              {visible[k] && <Check size={17} aria-hidden="true" />}
             </button>
           ))}
         </div>
+        <button
+          aria-label="Ticketing frequency legend"
+          title="Ticketing frequency legend"
+          popoverTarget="parking-legend"
+        >
+          <Info size={21} aria-hidden="true" />
+        </button>
         <div
-          className="legend activity-legend"
+          id="parking-legend"
+          popover="auto"
+          className="legend"
+          role="group"
           aria-label="Ticketing frequency for unpaid parking"
         >
-          <strong>{showStay ? "My stay" : "Historical trends"}</strong>
+          <strong>Ticketing frequency</strong>
+          <small>{showStay ? "My stay" : "Historical trends"} · Unpaid parking</small>
           {[...levels, unknown].map(({ name, color }) => (
             <span key={name}>
               <i style={{ background: color }} />
@@ -403,18 +419,23 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
         </div>
       </nav>
       {pickedPoint && !cheap && !spot && !r && (
-        <section aria-label="Nearby parking">
+        <ParkingSheet
+          key={String(pickedPoint)}
+          label="Nearby parking"
+          title="Nearby parking"
+        >
           <TravelPreview fix={gpsFix} destination={pickedPoint} onFix={locate} />
           <Directions point={pickedPoint} name="selected point" />
           <button className="compare-link" onClick={compare}>
             Compare nearby parking <ArrowRight size={17} />
           </button>
-        </section>
+        </ParkingSheet>
       )}
       {(spot || r || (pickedPoint && cheap)) && (
-        <section
-          key={JSON.stringify([cheap, spot?.number, id])}
-          aria-label="Parking details"
+        <ParkingSheet
+          key={JSON.stringify([cheap, spot?.number, id, pickedPoint])}
+          label="Parking details"
+          title={title}
         >
           <div className="modes segment" role="group" aria-label="Parking mode">
             <button
@@ -424,19 +445,14 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
                 expand(false);
               }}
             >
-              Gamble
+              Ticket Trends
             </button>
             <button aria-pressed={cheap} onClick={compare}>
-              Cheapest
+              Cheapest Parking
             </button>
           </div>
           <h1 className="title">
-            {spot?.name ??
-              (r
-                ? label(r)
-                : location
-                  ? "Near my location"
-                  : "Near selected point")}
+            {title}
             {location && <small>GPS ±{Math.ceil(location.accuracy)} m</small>}
           </h1>
           {!cheap && facility && <ParkingInfo spot={spot} />}
@@ -639,7 +655,7 @@ function Toronto({ picker }: { picker: React.ReactNode }) {
               </button>
             </>
           )}
-        </section>
+        </ParkingSheet>
       )}
     </main>
   );

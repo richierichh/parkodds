@@ -14,6 +14,8 @@ import { center } from "./streets";
 import type { Road } from "./activity";
 
 const dundasSquare: [number, number] = [-79.3802, 43.6561];
+// Allow room for the search bar and the part of the pin above its tip.
+const mobileMapTop = 96;
 
 export default function MapView({
   location,
@@ -114,6 +116,7 @@ export default function MapView({
           setWorkerUrl("/maplibre-gl-worker.mjs");
           m = new Map({
             container: host.current!,
+            attributionControl: { compact: false },
             center: dundasSquare,
             zoom: 15,
             pitch: 48,
@@ -369,7 +372,7 @@ export default function MapView({
           Math.abs(pin.x - innerWidth / 2) > 40) return;
       map.easeTo({
         center: point,
-        offset: [0, Math.min(top - 52, (top + 170) / 2) - innerHeight / 2],
+        offset: [0, Math.min(top - 52, (top + mobileMapTop) / 2) - innerHeight / 2],
         duration: 200,
       });
     });
@@ -411,7 +414,7 @@ export default function MapView({
         document.querySelector("section")?.getBoundingClientRect().top ??
         innerHeight;
       const offset: [number, number] = mobile
-        ? [0, (150 + bottom - innerHeight) / 2]
+        ? [0, (mobileMapTop + bottom - innerHeight) / 2]
         : [190, 0];
       const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
       map.stop().flyTo({
@@ -438,7 +441,7 @@ export default function MapView({
           ? [190, 0]
           : [
               0,
-              (170 +
+              (mobileMapTop +
                 (document.querySelector("section")?.getBoundingClientRect()
                   .top ?? innerHeight) -
                 innerHeight) /
